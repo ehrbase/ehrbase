@@ -247,19 +247,16 @@ public class FhirTerminologyValidation implements ExternalTerminologyValidation 
         String code = codePhrase.getCodeString();
         String terminologyId = codePhrase.getTerminologyId().getValue();
 
-        String url =
-                switch (resouceType) {
-                    case VALUE_SET ->
-                        switch (valuesetValidationMode) {
-                            case CODE_SYSTEM ->
-                                VALUESET_VALIDATE_CODE_SYSTEM_URL_TPL.formatted(
-                                        fhirTerminologyUri, code, terminologyId);
-                            case CODING ->
-                                VALUESET_VALIDATE_CODING_URL_TPL.formatted(fhirTerminologyUri, terminologyId, code);
-                            case EXPAND -> VALUESET_VALIDATE_EXPAND_URL_TPL.formatted(fhirTerminologyUri, 0);
-                        };
-                    case CODE_SYSTEM -> CODESYSTEM_VALIDATE_URL_TPL.formatted(fhirTerminologyUri, code);
+        String url = switch (resouceType) {
+            case VALUE_SET ->
+                switch (valuesetValidationMode) {
+                    case CODE_SYSTEM ->
+                        VALUESET_VALIDATE_CODE_SYSTEM_URL_TPL.formatted(fhirTerminologyUri, code, terminologyId);
+                    case CODING -> VALUESET_VALIDATE_CODING_URL_TPL.formatted(fhirTerminologyUri, terminologyId, code);
+                    case EXPAND -> VALUESET_VALIDATE_EXPAND_URL_TPL.formatted(fhirTerminologyUri, 0);
                 };
+            case CODE_SYSTEM -> CODESYSTEM_VALIDATE_URL_TPL.formatted(fhirTerminologyUri, code);
+        };
 
         DocumentContext doc = getDocumentForValidateCode(url);
         if (doc == null) {
