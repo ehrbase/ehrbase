@@ -444,7 +444,7 @@ final class AslPathCreator {
                         currentQuery,
                         currentNodeSubQuery,
                         skipCurrentNode ? parentNode : currentNode,
-                        skipCurrentNode ? parentJoinMode : currentJoinMode,
+                        skipCurrentNode && parentJoinMode == JoinMode.ROOT ? JoinMode.ROOT : currentJoinMode,
                         sourceRelation,
                         childNode,
                         pathInfo,
