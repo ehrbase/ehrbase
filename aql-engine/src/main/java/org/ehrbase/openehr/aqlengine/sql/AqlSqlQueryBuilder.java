@@ -299,36 +299,33 @@ public class AqlSqlQueryBuilder {
 
     private static SelectSelectStep<?> buildFilteringQuery(AslFilteringQuery aq, Table<?> target) {
         final String fieldName = ((AslColumnField) aq.getSelect().getFirst()).getAliasedName();
-        Stream<Field> fields =
-                switch (aq.getSourceField()) {
-                    case AslColumnField src ->
-                        Stream.of(FieldUtils.field(target, src, true).as(fieldName));
-                    case AslComplexExtractedColumnField src ->
-                        src.getExtractedColumn().getColumns().stream()
-                                .map(fn ->
-                                        FieldUtils.field(target, src, fn, true).as(src.aliasedName(fn)));
-                    case AslConstantField<?> cf -> Stream.of(DSL.inline(cf.getValue(), cf.getType()));
-                    case AslAggregatingField __ ->
-                        throw new IllegalArgumentException("Filtering queries cannot be based on AslAggregatingField");
-                    case AslSubqueryField __ ->
-                        throw new IllegalArgumentException("Filtering queries cannot be based on AslSubqueryField");
-                    case AslFolderItemIdVirtualField __ ->
-                        throw new IllegalArgumentException(
-                                "Filtering queries cannot be based on AslFolderItemIdValuesColumnField");
-                    case AslRmPathField arpf -> {
-                        Field<JSONB> srcField = FieldUtils.field(target, arpf.getSrcField(), JSONB.class, true);
-                        Field<JSONB> ret = FieldUtils.buildJsonbPathField(arpf.getPathInJson(), false, srcField);
-                        if (arpf.getType() == String.class) {
-                            yield Stream.of(DSL.jsonbGetElementAsText(ret, DSL.inline(0))
-                                    .as(fieldName));
-                        } else {
-                            yield Stream.of(ret.as(fieldName));
-                        }
-                    }
-                    case AslStringAggregationField __ ->
-                        throw new IllegalArgumentException(
-                                "Filtering queries cannot be based on AslAggregateRecordArrayField");
-                };
+        Stream<Field> fields = switch (aq.getSourceField()) {
+            case AslColumnField src ->
+                Stream.of(FieldUtils.field(target, src, true).as(fieldName));
+            case AslComplexExtractedColumnField src ->
+                src.getExtractedColumn().getColumns().stream()
+                        .map(fn -> FieldUtils.field(target, src, fn, true).as(src.aliasedName(fn)));
+            case AslConstantField<?> cf -> Stream.of(DSL.inline(cf.getValue(), cf.getType()));
+            case AslAggregatingField _ ->
+                throw new IllegalArgumentException("Filtering queries cannot be based on AslAggregatingField");
+            case AslSubqueryField _ ->
+                throw new IllegalArgumentException("Filtering queries cannot be based on AslSubqueryField");
+            case AslFolderItemIdVirtualField __ ->
+                throw new IllegalArgumentException(
+                        "Filtering queries cannot be based on AslFolderItemIdValuesColumnField");
+            case AslRmPathField arpf -> {
+                Field<JSONB> srcField = FieldUtils.field(target, arpf.getSrcField(), JSONB.class, true);
+                Field<JSONB> ret = FieldUtils.buildJsonbPathField(arpf.getPathInJson(), false, srcField);
+                if (arpf.getType() == String.class) {
+                    yield Stream.of(
+                            DSL.jsonbGetElementAsText(ret, DSL.inline(0)).as(fieldName));
+                } else {
+                    yield Stream.of(ret.as(fieldName));
+                }
+            }
+            case AslStringAggregationField _ ->
+                throw new IllegalArgumentException("Filtering queries cannot be based on AslAggregateRecordArrayField");
+        };
         return DSL.select(fields.toArray(Field[]::new));
     }
 

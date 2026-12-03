@@ -399,16 +399,13 @@ public final class AslFromCreator {
 
             // (Only) for FOLDER containing COMPOSITIONs we include the data items/id/value
             if (RmConstants.FOLDER.equals(currentDesc.getRmType())) {
-                boolean mustAddItemsField =
-                        switch (currentDesc.containment().getContains()) {
-                            case ContainmentClassExpression cce ->
-                                Objects.equals(cce.getType(), RmConstants.COMPOSITION);
-                            case ContainmentVersionExpression cve ->
-                                cve.getContains() instanceof ContainmentClassExpression cce
-                                        && Objects.equals(cce.getType(), RmConstants.COMPOSITION);
-                            case null -> false;
-                            default -> false;
-                        };
+                boolean mustAddItemsField = switch (currentDesc.containment().getContains()) {
+                    case ContainmentClassExpression cce -> Objects.equals(cce.getType(), RmConstants.COMPOSITION);
+                    case ContainmentVersionExpression cve ->
+                        cve.getContains() instanceof ContainmentClassExpression cce
+                                && Objects.equals(cce.getType(), RmConstants.COMPOSITION);
+                    case null, default -> false;
+                };
                 if (mustAddItemsField) {
                     fields.add(new AslFolderItemIdVirtualField());
                 }
