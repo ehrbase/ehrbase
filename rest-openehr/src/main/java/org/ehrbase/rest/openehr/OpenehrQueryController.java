@@ -135,17 +135,16 @@ public class OpenehrQueryController extends BaseController implements QueryApiSp
 
         // validate received query
         Object rawQuery = requestBody.get(Q_PARAM);
-        String queryText =
-                switch (rawQuery) {
-                    case null -> throw new InvalidApiParameterException("No query provided.");
-                    case Collection<?> __ -> throw new InvalidApiParameterException("Multiple queries provided.");
-                    case String s -> {
-                        if (StringUtils.isBlank(s)) {
-                            throw new InvalidApiParameterException("No query provided.");
-                        } else yield s;
-                    }
-                    default -> throw new InvalidApiParameterException("Data type of query not supported.");
-                };
+        String queryText = switch (rawQuery) {
+            case null -> throw new InvalidApiParameterException("No query provided.");
+            case Collection<?> _ -> throw new InvalidApiParameterException("Multiple queries provided.");
+            case String s -> {
+                if (StringUtils.isBlank(s)) {
+                    throw new InvalidApiParameterException("No query provided.");
+                } else yield s;
+            }
+            default -> throw new InvalidApiParameterException("Data type of query not supported.");
+        };
 
         // Enriches request attributes with aql for later audit processing
         HttpRestContext.register(QUERY_EXECUTE_ENDPOINT, Boolean.TRUE);

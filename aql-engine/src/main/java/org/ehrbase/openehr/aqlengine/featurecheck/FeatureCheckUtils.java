@@ -165,11 +165,10 @@ final class FeatureCheckUtils {
             IdentifiedPath ip, boolean allowEmpty, ClauseType clauseType, String systemId) {
         AqlObjectPath path = ip.getPath();
         AbstractContainmentExpression root = ip.getRoot();
-        String containmentType =
-                switch (root) {
-                    case ContainmentClassExpression cce -> cce.getType();
-                    case ContainmentVersionExpression __ -> RmConstants.ORIGINAL_VERSION;
-                };
+        String containmentType = switch (root) {
+            case ContainmentClassExpression cce -> cce.getType();
+            case ContainmentVersionExpression _ -> RmConstants.ORIGINAL_VERSION;
+        };
         boolean isVersionPath = RmConstants.ORIGINAL_VERSION.equals(containmentType);
 
         Set<String> containmentTargetTypes = AncestorStructureRmType.byTypeName(containmentType)

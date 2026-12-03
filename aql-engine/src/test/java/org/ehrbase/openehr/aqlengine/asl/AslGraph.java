@@ -132,14 +132,13 @@ public class AslGraph {
                                 AslGraph::conditionsToGraph))
                 .orElse("");
 
-        String queryComment =
-                switch (subquery) {
-                    case AslPathDataQuery pq ->
-                        pq.getPathNodes(pq.getDataField()).stream()
-                                .map(p -> p.getAttribute() + p.getPredicateOrOperands())
-                                .collect(Collectors.joining(".", " -- ", ""));
-                    default -> "";
-                };
+        String queryComment = switch (subquery) {
+            case AslPathDataQuery pq ->
+                pq.getPathNodes(pq.getDataField()).stream()
+                        .map(p -> p.getAttribute() + p.getPredicateOrOperands())
+                        .collect(Collectors.joining(".", " -- ", ""));
+            default -> "";
+        };
 
         return indented(level == 2 ? 2 : 0, subquery.getAlias() + ": " + typeName(subquery) + queryComment)
                 + selectGraph(level + 1, subquery.getSelect())

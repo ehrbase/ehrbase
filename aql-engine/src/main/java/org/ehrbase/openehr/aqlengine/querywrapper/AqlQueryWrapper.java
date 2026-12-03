@@ -239,13 +239,12 @@ public final class AqlQueryWrapper {
     }
 
     private static SelectWrapper buildSelectDescriptor(ContainsWrappers containsWrappers, SelectExpression s) {
-        Pair<SelectType, IdentifiedPath> typeAndPath =
-                switch (s.getColumnExpression()) {
-                    case IdentifiedPath i -> Pair.of(SelectType.PATH, i);
-                    case AggregateFunction af -> Pair.of(SelectType.AGGREGATE_FUNCTION, af.getIdentifiedPath());
-                    case Primitive __ -> Pair.of(SelectType.PRIMITIVE, null);
-                    default -> throw new IllegalArgumentException("Unknown ColumnExpression type in SELECT");
-                };
+        Pair<SelectType, IdentifiedPath> typeAndPath = switch (s.getColumnExpression()) {
+            case IdentifiedPath i -> Pair.of(SelectType.PATH, i);
+            case AggregateFunction af -> Pair.of(SelectType.AGGREGATE_FUNCTION, af.getIdentifiedPath());
+            case Primitive<?, ?> _ -> Pair.of(SelectType.PRIMITIVE, null);
+            default -> throw new IllegalArgumentException("Unknown ColumnExpression type in SELECT");
+        };
         return new SelectWrapper(
                 s,
                 typeAndPath.getLeft(),
