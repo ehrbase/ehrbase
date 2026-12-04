@@ -69,6 +69,7 @@ public abstract sealed class SecurityConfig permits SecurityConfigNoOp, Security
         this.webEndpointProperties = webEndpointProperties;
     }
 
+    @SuppressWarnings("java:S6218") // only carries parameters, it is never compared or printed
     protected record SecurityConfigParams(
             Class<? extends Filter> authFilterClass,
             AuthTypes authType,
