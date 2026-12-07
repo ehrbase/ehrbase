@@ -37,7 +37,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.collections4.ListUtils;
 import org.apache.commons.lang3.tuple.Pair;
-import org.ehrbase.api.exception.UnexpectedSwitchCaseException;
 import org.ehrbase.api.service.TemplateService;
 import org.ehrbase.openehr.aqlengine.asl.AslFromCreator.ContainsToOwnerProvider;
 import org.ehrbase.openehr.aqlengine.asl.AslUtils.AliasProvider;
@@ -466,9 +465,8 @@ final class AslPathCreator {
             return currentJoinMode;
         }
         return switch (parentJoinMode) {
-            case ROOT, INTERNAL_FORK -> parentJoinMode;
             case INTERNAL_SINGLE_CHILD -> currentJoinMode;
-            case DATA -> throw new UnexpectedSwitchCaseException(parentJoinMode.name(), "Data nodes cannot be skipped");
+            case ROOT, INTERNAL_FORK, DATA -> parentJoinMode;
         };
     }
 
