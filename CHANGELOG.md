@@ -10,6 +10,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
  ### Changed 
  ### Fixed 
 - Template upload accepts an OPT that starts with a UTF-8 byte-order mark, fixes [#1665](https://github.com/ehrbase/ehrbase/issues/1665) [#1669](https://github.com/ehrbase/ehrbase/pull/1669)
+- AQL path node skipping: Queries may have omitted results if one of the paths was absent in the data [#1671](https://github.com/ehrbase/ehrbase/pull/1671)
 
 ## [2.39.0]
  ### Added
