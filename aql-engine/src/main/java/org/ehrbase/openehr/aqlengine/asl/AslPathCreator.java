@@ -444,7 +444,7 @@ final class AslPathCreator {
                         currentQuery,
                         currentNodeSubQuery,
                         skipCurrentNode ? parentNode : currentNode,
-                        skipCurrentNode && parentJoinMode == JoinMode.ROOT ? JoinMode.ROOT : currentJoinMode,
+                        calcParentJoinMode(parentJoinMode, currentJoinMode, skipCurrentNode),
                         sourceRelation,
                         childNode,
                         pathInfo,
@@ -456,6 +456,17 @@ final class AslPathCreator {
                 joinRmTypeNode(childNode, currentQuery, currentNodeSubQuery, rootProviderSubQuery, pathInfo, 1);
             case FOUNDATION ->
                 joinFoundationNode(childNode, currentQuery, currentNodeSubQuery, rootProviderSubQuery, pathInfo, 1);
+        };
+    }
+
+    private static JoinMode calcParentJoinMode(
+            JoinMode parentJoinMode, JoinMode currentJoinMode, boolean skipCurrentNode) {
+        if (!skipCurrentNode) {
+            return currentJoinMode;
+        }
+        return switch (parentJoinMode) {
+            case ROOT, INTERNAL_FORK -> parentJoinMode;
+            case DATA, INTERNAL_SINGLE_CHILD -> currentJoinMode;
         };
     }
 
