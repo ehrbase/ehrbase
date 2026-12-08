@@ -27,6 +27,7 @@ import java.util.TreeMap;
 import org.ehrbase.api.exception.InvalidApiParameterException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class CommitAuditHeadersTest {
@@ -61,12 +62,29 @@ class CommitAuditHeadersTest {
                 "foo, system_id=\"x\"",
                 "foo system_id=\"x\"",
                 "system_id=\"x\" description.value=\"d\"",
-                "description.value=\"\""
+                "description.value=\"\"",
+                "description.value=\"the closing quote is escaped\\\""
             })
     void rejectsMalformedLines(String line) {
         add("openehr-audit-details", line);
 
         assertThatThrownBy(this::parse).isInstanceOf(InvalidApiParameterException.class);
+    }
+
+    /// In a value `\"` is a quote and `\\` a backslash; any other backslash is kept as it is.
+    @ParameterizedTest
+    @CsvSource(delimiterString = "->", textBlock = """
+            said \\"stop\\"  -> said "stop"
+            DOMAIN\\\\jdoe   -> DOMAIN\\jdoe
+            DOMAIN\\jdoe     -> DOMAIN\\jdoe
+            C:\\temp\\\\     -> C:\\temp\\
+            \\\\\\"           -> \\"
+            """)
+    void unescapesQuotesAndBackslashes(String sent, String expected) {
+        add("openehr-audit-details", "description.value=\"" + sent + "\", system_id=\"x\"");
+
+        assertThat(parse().description()).isEqualTo(expected);
+        assertThat(parse().systemId()).isEqualTo("x");
     }
 
     /// Unknown keys are ignored. A misspelt key is lost without an error.
