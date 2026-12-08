@@ -334,16 +334,14 @@ public class AqlParameterPostProcessor implements AqlQueryParsingPostProcessor {
                 ComparisonOperatorPredicate n, Map<String, Object> parameterMap) {
             Optional<AqlObjectPath> replacedPath = replaceParameters(n.getPath(), parameterMap);
 
-            Optional<PathPredicateOperand> replacedValue =
-                    switch (n.getValue()) {
-                        case QueryParameter qp ->
-                            Optional.of((PathPredicateOperand) ensureSingleElement(
-                                    resolveParameters(qp, parameterMap), p -> validateParameterSyntax(n.getPath(), p)));
-                        case Primitive __ -> Optional.empty();
-                        case AqlObjectPath p ->
-                            replaceParameters(p, parameterMap).map(PathPredicateOperand.class::cast);
-                        default -> throw new IllegalStateException("Unexpected value: " + n.getValue());
-                    };
+            Optional<PathPredicateOperand> replacedValue = switch (n.getValue()) {
+                case QueryParameter qp ->
+                    Optional.of((PathPredicateOperand) ensureSingleElement(
+                            resolveParameters(qp, parameterMap), p -> validateParameterSyntax(n.getPath(), p)));
+                case Primitive<?, ?> _ -> Optional.empty();
+                case AqlObjectPath p -> replaceParameters(p, parameterMap).map(PathPredicateOperand.class::cast);
+                default -> throw new IllegalStateException("Unexpected value: " + n.getValue());
+            };
 
             if (replacedPath.isEmpty() && replacedValue.isEmpty()) {
                 return Optional.empty();
@@ -411,20 +409,19 @@ public class AqlParameterPostProcessor implements AqlQueryParsingPostProcessor {
                 ComparisonOperatorPredicate op, Map<String, Object> parameterMap) {
             Optional<AqlObjectPath> newPath = replaceParameters(op.getPath(), parameterMap);
 
-            Object newValue =
-                    switch (op.getValue()) {
-                        case null ->
-                            throw new NullPointerException(
-                                    "Missing value for path " + op.getPath().render());
-                        case QueryParameter qp ->
-                            ensureSingleElement(
-                                    resolveParameters(qp, parameterMap), p -> validateParameterSyntax(op.getPath(), p));
-                        case Primitive<?, ?> __ -> null;
-                        case AqlObjectPath path -> replaceParameters(path, parameterMap);
-                        default ->
-                            throw new IllegalArgumentException("Unexpected type of value: "
-                                    + op.getValue().getClass().getSimpleName());
-                    };
+            Object newValue = switch (op.getValue()) {
+                case null ->
+                    throw new NullPointerException(
+                            "Missing value for path " + op.getPath().render());
+                case QueryParameter qp ->
+                    ensureSingleElement(
+                            resolveParameters(qp, parameterMap), p -> validateParameterSyntax(op.getPath(), p));
+                case Primitive<?, ?> _ -> null;
+                case AqlObjectPath path -> replaceParameters(path, parameterMap);
+                default ->
+                    throw new IllegalArgumentException("Unexpected type of value: "
+                            + op.getValue().getClass().getSimpleName());
+            };
 
             newPath.ifPresent(op::setPath);
             if (newValue != null) {
