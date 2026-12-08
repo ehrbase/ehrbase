@@ -24,7 +24,7 @@ import java.util.function.Function;
 import org.ehrbase.api.exception.InvalidApiParameterException;
 import org.jspecify.annotations.Nullable;
 
-/// Values from the `openehr-version` and `openehr-audit-version` headers. Field is null when not sent.
+/// Values from the `openehr-version` and `openehr-audit-details` headers. Field is null when not sent.
 public record CommitAuditHeaders(
         @Nullable String lifecycleState,
         @Nullable String changeType,
@@ -47,6 +47,8 @@ public record CommitAuditHeaders(
             Map.entry("openEHR-AUDIT_DETAILS.change_type", "change_type."),
             Map.entry("openEHR-AUDIT_DETAILS.description", "description."),
             Map.entry("openEHR-AUDIT_DETAILS.committer", "committer."));
+
+    private static final String MALFORMED = "%s: expected key=\"value\" list";
 
     /// Reads the supported headers; pairs with other keys are ignored, but still have to be well-formed,
     /// non-empty and not repeated.
@@ -72,21 +74,23 @@ public record CommitAuditHeaders(
     }
 
     /// Reads one line of `key="value"` pairs separated by commas into `values`, with `prefix` in front of each key.
-    /// Whitespace around `=` is accepted.
+    /// Whitespace around `=` is accepted. In a value `\"` is a quote and `\\` a backslash;
+    /// any other backslash is kept as it is.
     private static void read(String header, String prefix, String line, Map<String, String> values) {
         int pos = skipSeparators(line, 0);
         while (pos < line.length()) {
             int equals = line.indexOf('=', pos);
             int openingQuote = equals < 0 ? -1 : skipWhitespace(line, equals + 1);
-            int closingQuote =
-                    openingQuote < 0 || !line.startsWith("\"", openingQuote) ? -1 : line.indexOf('"', openingQuote + 1);
+            int closingQuote = closingQuote(line, openingQuote);
             if (closingQuote < 0) {
-                throw new InvalidApiParameterException("%s: expected key=\"value\" list".formatted(header));
+                throw new InvalidApiParameterException(MALFORMED.formatted(header));
             }
             String sentKey = line.substring(pos, equals).strip();
-            String value = line.substring(openingQuote + 1, closingQuote);
+            String value = line.substring(openingQuote + 1, closingQuote)
+                    .replace("\\\"", "\"")
+                    .replace("\\\\", "\\");
             if (!isKey(sentKey)) {
-                throw new InvalidApiParameterException("%s: expected key=\"value\" list".formatted(header));
+                throw new InvalidApiParameterException(MALFORMED.formatted(header));
             }
             if (value.isEmpty()) {
                 throw new InvalidApiParameterException("%s: empty value for [%s]".formatted(header, sentKey));
@@ -96,10 +100,23 @@ public record CommitAuditHeaders(
             }
             pos = skipWhitespace(line, closingQuote + 1);
             if (pos < line.length() && line.charAt(pos) != ',') {
-                throw new InvalidApiParameterException("%s: expected key=\"value\" list".formatted(header));
+                throw new InvalidApiParameterException(MALFORMED.formatted(header));
             }
             pos = skipSeparators(line, pos);
         }
+    }
+
+    /// The index of the quote that closes the value opened at `openingQuote`, or -1 when either quote is missing.
+    /// A backslash takes the character after it along, so an escaped quote doesn't close the value.
+    private static int closingQuote(String line, int openingQuote) {
+        if (openingQuote < 0 || !line.startsWith("\"", openingQuote)) {
+            return -1;
+        }
+        int pos = openingQuote + 1;
+        while (pos < line.length() && line.charAt(pos) != '"') {
+            pos += line.charAt(pos) == '\\' ? 2 : 1;
+        }
+        return pos < line.length() ? pos : -1;
     }
 
     /// A key is not empty and has no whitespace, comma or quote.
