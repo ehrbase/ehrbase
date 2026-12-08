@@ -223,13 +223,12 @@ final class FromCheck implements FeatureCheck {
 
     private static void ensureContainmentStructureSupported(
             StructureRoot parentStructure, ContainmentClassExpression cce, StructureRoot structure) {
-        boolean containmentStructureSupported =
-                switch (parentStructure) {
-                    case null -> structure != null;
-                    case FOLDER -> structure == StructureRoot.FOLDER || structure == StructureRoot.COMPOSITION;
-                    case COMPOSITION, EHR_STATUS -> parentStructure == structure;
-                    default -> throw new RuntimeException("%s is not root structure".formatted(parentStructure));
-                };
+        boolean containmentStructureSupported = switch (parentStructure) {
+            case null -> structure != null;
+            case FOLDER -> structure == StructureRoot.FOLDER || structure == StructureRoot.COMPOSITION;
+            case COMPOSITION, EHR_STATUS -> parentStructure == structure;
+            default -> throw new RuntimeException("%s is not root structure".formatted(parentStructure));
+        };
 
         if (!containmentStructureSupported) {
             throw new IllegalAqlException("Structure %s cannot CONTAIN %s (of structure %s)"

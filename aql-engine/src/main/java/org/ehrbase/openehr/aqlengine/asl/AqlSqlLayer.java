@@ -349,8 +349,8 @@ public class AqlSqlLayer {
                                 : ContributionChangeType.lookupLiteral(v))
                         .filter(Objects::nonNull)
                         .toList();
-            case null -> AslUtils.conditionValue(comparison.rightComparisonOperands(), operator, aslField.getType());
-            default -> AslUtils.conditionValue(comparison.rightComparisonOperands(), operator, aslField.getType());
+            case null, default ->
+                AslUtils.conditionValue(comparison.rightComparisonOperands(), operator, aslField.getType());
         };
     }
 
