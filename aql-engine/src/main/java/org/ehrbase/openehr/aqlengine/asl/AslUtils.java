@@ -309,70 +309,67 @@ public final class AslUtils {
         final AslConditionOperator aslOperator = value.size() > 1 && operator == ComparisonConditionOperator.EQ
                 ? AslConditionOperator.IN
                 : operator.getAslOperator();
-        AslFieldValueQueryCondition<?> condition =
-                switch (extractedColumn) {
-                    case NAME_VALUE ->
-                        new AslFieldValueQueryCondition<>(
-                                findFieldForOwner(AslStructureColumn.ENTITY_NAME, query.getSelect(), query),
-                                aslOperator,
-                                conditionValue(value, operator, String.class));
-                    case VO_ID ->
-                        new AslFieldValueQueryCondition<>(
-                                AslComplexExtractedColumnField.voIdField(ownerSource),
-                                aslOperator,
-                                conditionValue(value, operator, String.class));
-                    case EHR_ID ->
-                        new AslFieldValueQueryCondition<>(
-                                findFieldForOwner(EHR_TABLE_ID_FIELD, query.getSelect(), query),
-                                aslOperator,
-                                conditionValue(value, operator, String.class));
-                    case ARCHETYPE_NODE_ID ->
-                        new AslFieldValueQueryCondition<>(
-                                AslComplexExtractedColumnField.archetypeNodeIdField(ownerSource),
-                                aslOperator,
-                                archetypeNodeIdConditionValues(value, operator));
-                    case ROOT_CONCEPT ->
-                        new AslFieldValueQueryCondition<>(
-                                findFieldForOwner(COMP_DATA_TABLE_ROOT_CONCEPT_FIELD, query.getSelect(), query),
-                                aslOperator,
-                                archetypeNodeIdConditionValues(value, operator).stream()
-                                        // archetype must be for COMPOSITION
-                                        .filter(tc -> StructureRmType.COMPOSITION
-                                                .getAlias()
-                                                .equals(tc.aliasedRmType()))
-                                        .map(AslRmTypeAndConcept::concept)
-                                        .toList());
-                    case TEMPLATE_ID -> {
-                        // Template id is handled separately since the extracted column stores the internal uuid
-                        List<UUID> templateUuids = templateIdConditionValues(value, operator, templateUuidLookupFunc);
-                        yield new AslFieldValueQueryCondition<>(
-                                findFieldForOwner(AslStructureColumn.TEMPLATE_ID, query.getSelect(), query),
-                                aslOperator,
-                                templateUuids);
-                    }
-                    case LOCATABLE_UID ->
-                        new AslFieldValueQueryCondition<>(
-                                AslComplexExtractedColumnField.uidField(ownerSource),
-                                aslOperator,
-                                conditionValue(value, operator, String.class));
-                    case OV_CONTRIBUTION_ID,
-                            OV_TIME_COMMITTED,
-                            OV_TIME_COMMITTED_DV,
-                            AD_SYSTEM_ID,
-                            AD_CHANGE_TYPE_TERMINOLOGY_ID_VALUE,
-                            AD_CHANGE_TYPE_PREFERRED_TERM,
-                            AD_CHANGE_TYPE_CODE_STRING,
-                            AD_CHANGE_TYPE_VALUE,
-                            AD_CHANGE_TYPE_DV,
-                            AD_DESCRIPTION_VALUE,
-                            AD_DESCRIPTION_DV,
-                            EHR_TIME_CREATED,
-                            EHR_TIME_CREATED_DV,
-                            EHR_SYSTEM_ID,
-                            EHR_SYSTEM_ID_DV ->
-                        throw new IllegalArgumentException(
-                                "Unexpected structure predicate on %s".formatted(extractedColumn));
-                };
+        AslFieldValueQueryCondition<?> condition = switch (extractedColumn) {
+            case NAME_VALUE ->
+                new AslFieldValueQueryCondition<>(
+                        findFieldForOwner(AslStructureColumn.ENTITY_NAME, query.getSelect(), query),
+                        aslOperator,
+                        conditionValue(value, operator, String.class));
+            case VO_ID ->
+                new AslFieldValueQueryCondition<>(
+                        AslComplexExtractedColumnField.voIdField(ownerSource),
+                        aslOperator,
+                        conditionValue(value, operator, String.class));
+            case EHR_ID ->
+                new AslFieldValueQueryCondition<>(
+                        findFieldForOwner(EHR_TABLE_ID_FIELD, query.getSelect(), query),
+                        aslOperator,
+                        conditionValue(value, operator, String.class));
+            case ARCHETYPE_NODE_ID ->
+                new AslFieldValueQueryCondition<>(
+                        AslComplexExtractedColumnField.archetypeNodeIdField(ownerSource),
+                        aslOperator,
+                        archetypeNodeIdConditionValues(value, operator));
+            case ROOT_CONCEPT ->
+                new AslFieldValueQueryCondition<>(
+                        findFieldForOwner(COMP_DATA_TABLE_ROOT_CONCEPT_FIELD, query.getSelect(), query),
+                        aslOperator,
+                        archetypeNodeIdConditionValues(value, operator).stream()
+                                // archetype must be for COMPOSITION
+                                .filter(tc ->
+                                        StructureRmType.COMPOSITION.getAlias().equals(tc.aliasedRmType()))
+                                .map(AslRmTypeAndConcept::concept)
+                                .toList());
+            case TEMPLATE_ID -> {
+                // Template id is handled separately since the extracted column stores the internal uuid
+                List<UUID> templateUuids = templateIdConditionValues(value, operator, templateUuidLookupFunc);
+                yield new AslFieldValueQueryCondition<>(
+                        findFieldForOwner(AslStructureColumn.TEMPLATE_ID, query.getSelect(), query),
+                        aslOperator,
+                        templateUuids);
+            }
+            case LOCATABLE_UID ->
+                new AslFieldValueQueryCondition<>(
+                        AslComplexExtractedColumnField.uidField(ownerSource),
+                        aslOperator,
+                        conditionValue(value, operator, String.class));
+            case OV_CONTRIBUTION_ID,
+                    OV_TIME_COMMITTED,
+                    OV_TIME_COMMITTED_DV,
+                    AD_SYSTEM_ID,
+                    AD_CHANGE_TYPE_TERMINOLOGY_ID_VALUE,
+                    AD_CHANGE_TYPE_PREFERRED_TERM,
+                    AD_CHANGE_TYPE_CODE_STRING,
+                    AD_CHANGE_TYPE_VALUE,
+                    AD_CHANGE_TYPE_DV,
+                    AD_DESCRIPTION_VALUE,
+                    AD_DESCRIPTION_DV,
+                    EHR_TIME_CREATED,
+                    EHR_TIME_CREATED_DV,
+                    EHR_SYSTEM_ID,
+                    EHR_SYSTEM_ID_DV ->
+                throw new IllegalArgumentException("Unexpected structure predicate on %s".formatted(extractedColumn));
+        };
         if (condition.getValues().isEmpty()) {
             return switch (condition.getOperator()) {
                 case IN, EQ, LIKE -> new AslFalseQueryCondition();
