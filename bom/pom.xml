@@ -399,6 +399,7 @@
                 <extensions>true</extensions>
                 <configuration>
                     <publishingServerId>central</publishingServerId>
+                    <autoPublish>true</autoPublish>
                     <!-- -DignorePublishedComponents bypasses skipPublishing -->
                     <excludeArtifacts>
                         <excludeArtifact>application</excludeArtifact>
