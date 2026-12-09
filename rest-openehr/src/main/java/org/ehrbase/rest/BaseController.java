@@ -17,8 +17,13 @@
  */
 package org.ehrbase.rest;
 
+import static java.nio.charset.StandardCharsets.ISO_8859_1;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import com.nedap.archie.rm.datavalues.quantity.datetime.DvDateTime;
 import java.net.URI;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -115,7 +120,25 @@ public abstract class BaseController {
     /// Binds the parsed audit headers as `CommitAuditHeaders.SENT` for the call run in the carrier.
     /// Wrap only the service call that commits; malformed headers are rejected before it runs.
     protected static ScopedValue.Carrier commitAudit(HttpHeaders headers) {
-        return ScopedValue.where(CommitAuditHeaders.SENT, CommitAuditHeaders.parse(headers::getOrEmpty));
+        CommitAuditHeaders sent = CommitAuditHeaders.parse(name ->
+                headers.getOrEmpty(name).stream().map(BaseController::asUtf8).toList());
+        return ScopedValue.where(CommitAuditHeaders.SENT, sent);
+    }
+
+    /// Header text in the charset of the client.
+    /// The container reads header bytes as ISO-8859-1, so a UTF-8 "ü" arrives as "Ã¼".
+    /// Text whose bytes are valid UTF-8 is read as UTF-8; any other text was sent as ISO-8859-1 and is kept.
+    public static String asUtf8(String value) {
+        if (!ISO_8859_1.newEncoder().canEncode(value)) {
+            return value;
+        }
+        try {
+            return UTF_8.newDecoder()
+                    .decode(ByteBuffer.wrap(value.getBytes(ISO_8859_1)))
+                    .toString();
+        } catch (CharacterCodingException e) {
+            return value;
+        }
     }
 
     /**

@@ -42,6 +42,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.validation.BindException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -84,6 +85,13 @@ public class DefaultExceptionHandler {
     })
     public ResponseEntity<Object> handleBadRequestExceptions(Exception ex) {
         return handleExceptionInternal(ex, ex.getMessage(), HttpStatus.BAD_REQUEST);
+    }
+
+    // 400 - rejected by the HTTP firewall. Its message repeats the rejected value, so it is not passed on.
+    @ExceptionHandler(RequestRejectedException.class)
+    public ResponseEntity<Object> handleRequestRejectedException(RequestRejectedException ex) {
+        return handleExceptionInternal(
+                ex, "A request header or parameter has characters that are not allowed", HttpStatus.BAD_REQUEST);
     }
 
     // 404
