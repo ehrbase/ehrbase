@@ -75,8 +75,9 @@ class OpenehrContributionControllerTest {
                 .when(mockContributionService)
                 .checkSystemIds(any());
 
-        assertThatThrownBy(() ->
-                        controller.createContribution(null, null, JSON, null, null, EHR_ID.toString(), contribution))
+        String ehrId = EHR_ID.toString();
+
+        assertThatThrownBy(() -> controller.createContribution(null, null, JSON, null, null, ehrId, contribution))
                 .isInstanceOf(InvalidApiParameterException.class);
         verify(mockContributionService, never()).commitContribution(any(), any());
     }
