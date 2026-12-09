@@ -37,7 +37,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -95,8 +94,15 @@ class OpenehrTemplateControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "return=minimal", "return=representation"})
-    void createTemplateADL1_4(String prefer) {
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "''|false",
+                "return=minimal|false",
+                "return=representation|true",
+                "Return=\"Representation\", resolve_refs|true"
+            })
+    void createTemplateADL1_4(String prefer, boolean expectRepresentation) {
 
         var response = controller().createTemplateClassic(prefer, SAMPLE_OPT);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -105,7 +111,7 @@ class OpenehrTemplateControllerTest {
         assertThat(response.getHeaders().get(HttpHeaders.LOCATION))
                 .containsExactly(CONTEXT_PATH + "/definition/template/adl1.4/" + SAMPLE_ID);
 
-        if ("return=representation".equals(prefer)) {
+        if (expectRepresentation) {
             assertThat(response.getBody()).isEqualTo(SAMPLE_OPT);
         } else {
             assertThat(response.getBody()).isNull();

@@ -20,6 +20,7 @@ package org.ehrbase.rest.openehr.specification;
 import com.nedap.archie.rm.ehr.EhrStatus;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -27,6 +28,8 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
+import org.ehrbase.rest.BaseController;
+import org.ehrbase.rest.openehr.format.IdentifierResponse;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
@@ -106,18 +109,27 @@ public interface EhrStatusApiSpecification {
                 @ApiResponse(
                         responseCode = "200",
                         description =
-                                "OK, is returned when the EHR_STATUS is successfully updated, and the updated resource is returned in the body when <code>Prefer</code> header value is <code>return=representation</code>.",
+                                "OK, is returned when the EHR_STATUS is successfully updated, and the updated resource is returned in the body when <code>Prefer</code> header value is <code>return=representation</code>, or only its version uid <code>{\"uid\": \"<version_uid>\"}</code> when it is <code>return=identifier</code>.",
                         content = {
                             @Content(
                                     mediaType = MediaType.APPLICATION_JSON_VALUE,
-                                    schema = @Schema(implementation = EhrStatus.class),
+                                    schema = @Schema(oneOf = {EhrStatus.class, IdentifierResponse.class}),
                                     examples = @ExampleObject(ApiExample.EHR_STATUS_JSON))
-                        }),
+                        },
+                        headers =
+                                @Header(
+                                        name = BaseController.PREFERENCE_APPLIED,
+                                        description = PreferDocumentation.PREFERENCE_APPLIED_BODY,
+                                        schema = @Schema(type = "string"))),
                 @ApiResponse(
                         responseCode = "204",
-                        description =
-                                "No Content, is returned when the <code>Prefer</code> header is missing or is set to <code>return=minimal</code>",
-                        content = @Content(schema = @Schema(hidden = true))),
+                        description = PreferDocumentation.NO_CONTENT_MINIMAL,
+                        content = @Content(schema = @Schema(hidden = true)),
+                        headers =
+                                @Header(
+                                        name = BaseController.PREFERENCE_APPLIED,
+                                        description = PreferDocumentation.PREFERENCE_APPLIED_MINIMAL,
+                                        schema = @Schema(type = "string"))),
                 @ApiResponse(
                         responseCode = "400",
                         description =
@@ -137,5 +149,5 @@ public interface EhrStatusApiSpecification {
                     @ExternalDocumentation(
                             url =
                                     "https://specifications.openehr.org/releases/ITS-REST/latest/ehr.html#ehr_status-ehr_status-put"))
-    ResponseEntity<EhrStatus> updateEhrStatus(UUID ehrId, String versionUid, String prefer, EhrStatus ehrStatus);
+    ResponseEntity<?> updateEhrStatus(UUID ehrId, String versionUid, String prefer, EhrStatus ehrStatus);
 }

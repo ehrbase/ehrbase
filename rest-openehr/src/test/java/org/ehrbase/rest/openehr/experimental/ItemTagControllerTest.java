@@ -141,13 +141,14 @@ class ItemTagControllerTest {
 
     @ParameterizedTest
     @CsvSource(textBlock = """
-                EHR_STATUS|87ef3397-8939-4c18-9bb3-d5d9a80d740d
-                COMPOSITION|98c09fbf-54ca-496f-9aa1-d9778cc487a8
+                EHR_STATUS|return=representation|87ef3397-8939-4c18-9bb3-d5d9a80d740d
+                COMPOSITION|return=representation|98c09fbf-54ca-496f-9aa1-d9778cc487a8
+                COMPOSITION|Return=Representation; foo=bar|98c09fbf-54ca-496f-9aa1-d9778cc487a8
             """, delimiterString = "|")
-    void upsertItemTagsPreferRepresentation(String type, String targetId) {
+    void upsertItemTagsPreferRepresentation(String type, String prefer, String targetId) {
 
         ItemTagDto tag = itemTagDto(ItemTagDto.ItemTagRMType.valueOf(type), targetId);
-        List<Object> tags = runUpsertItemTagsBaseTest(type, "return=representation", targetId, tag);
+        List<Object> tags = runUpsertItemTagsBaseTest(type, prefer, targetId, tag);
 
         assertEquals(1, tags.size());
         assertEquals(tag, tags.getFirst());

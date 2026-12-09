@@ -17,11 +17,19 @@
  */
 package org.ehrbase.rest.openehr.specification;
 
+import com.nedap.archie.rm.composition.Composition;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.ehrbase.rest.BaseController;
+import org.ehrbase.rest.openehr.format.IdentifierResponse;
+import org.ehrbase.rest.openehr.format.OpenEHRMediaType;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 @Tag(name = "COMPOSITION")
@@ -33,7 +41,41 @@ public interface CompositionApiSpecification {
             externalDocs =
                     @ExternalDocumentation(
                             url =
-                                    "https://specifications.openehr.org/releases/ITS-REST/latest/ehr.html#composition-composition-post"))
+                                    "https://specifications.openehr.org/releases/ITS-REST/latest/ehr.html#composition-composition-post"),
+            responses = {
+                @ApiResponse(
+                        responseCode = "201",
+                        description =
+                                "Created, is returned when the COMPOSITION has been successfully created. The COMPOSITION is returned in the body when the <code>Prefer</code> header value is <code>return=representation</code>, only its identifier <code>{\"uid\": \"<version_uid>\"}</code> when it is <code>return=identifier</code>. The composition format follows the <code>Accept</code> header and the <code>format</code> parameter (JSON, XML, FLAT or STRUCTURED).",
+                        content = {
+                            @Content(
+                                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema = @Schema(oneOf = {Composition.class, IdentifierResponse.class})),
+                            @Content(
+                                    mediaType = MediaType.APPLICATION_XML_VALUE,
+                                    schema = @Schema(oneOf = {Composition.class, IdentifierResponse.class})),
+                            @Content(
+                                    mediaType = OpenEHRMediaType.APPLICATION_WT_FLAT_SCHEMA_JSON_VALUE,
+                                    schema = @Schema(type = "object")),
+                            @Content(
+                                    mediaType = OpenEHRMediaType.APPLICATION_WT_STRUCTURED_SCHEMA_JSON_VALUE,
+                                    schema = @Schema(type = "object"))
+                        },
+                        headers =
+                                @Header(
+                                        name = BaseController.PREFERENCE_APPLIED,
+                                        description = PreferDocumentation.PREFERENCE_APPLIED_BODY,
+                                        schema = @Schema(type = "string"))),
+                @ApiResponse(
+                        responseCode = "204",
+                        description = PreferDocumentation.NO_CONTENT_MINIMAL,
+                        content = @Content(schema = @Schema(hidden = true)),
+                        headers =
+                                @Header(
+                                        name = BaseController.PREFERENCE_APPLIED,
+                                        description = PreferDocumentation.PREFERENCE_APPLIED_MINIMAL,
+                                        schema = @Schema(type = "string")))
+            })
     ResponseEntity createComposition(
             String openehrVersion,
             String openehrAuditDetails,
@@ -56,7 +98,41 @@ public interface CompositionApiSpecification {
             externalDocs =
                     @ExternalDocumentation(
                             url =
-                                    "https://specifications.openehr.org/releases/ITS-REST/latest/ehr.html#composition-composition-put"))
+                                    "https://specifications.openehr.org/releases/ITS-REST/latest/ehr.html#composition-composition-put"),
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description =
+                                "OK, is returned when the COMPOSITION has been successfully updated. The COMPOSITION is returned in the body when the <code>Prefer</code> header value is <code>return=representation</code>, only its identifier <code>{\"uid\": \"<version_uid>\"}</code> when it is <code>return=identifier</code>. The composition format follows the <code>Accept</code> header and the <code>format</code> parameter (JSON, XML, FLAT or STRUCTURED).",
+                        content = {
+                            @Content(
+                                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema = @Schema(oneOf = {Composition.class, IdentifierResponse.class})),
+                            @Content(
+                                    mediaType = MediaType.APPLICATION_XML_VALUE,
+                                    schema = @Schema(oneOf = {Composition.class, IdentifierResponse.class})),
+                            @Content(
+                                    mediaType = OpenEHRMediaType.APPLICATION_WT_FLAT_SCHEMA_JSON_VALUE,
+                                    schema = @Schema(type = "object")),
+                            @Content(
+                                    mediaType = OpenEHRMediaType.APPLICATION_WT_STRUCTURED_SCHEMA_JSON_VALUE,
+                                    schema = @Schema(type = "object"))
+                        },
+                        headers =
+                                @Header(
+                                        name = BaseController.PREFERENCE_APPLIED,
+                                        description = PreferDocumentation.PREFERENCE_APPLIED_BODY,
+                                        schema = @Schema(type = "string"))),
+                @ApiResponse(
+                        responseCode = "204",
+                        description = PreferDocumentation.NO_CONTENT_MINIMAL,
+                        content = @Content(schema = @Schema(hidden = true)),
+                        headers =
+                                @Header(
+                                        name = BaseController.PREFERENCE_APPLIED,
+                                        description = PreferDocumentation.PREFERENCE_APPLIED_MINIMAL,
+                                        schema = @Schema(type = "string")))
+            })
     ResponseEntity updateComposition(
             String openehrVersion,
             String openehrAuditDetails,

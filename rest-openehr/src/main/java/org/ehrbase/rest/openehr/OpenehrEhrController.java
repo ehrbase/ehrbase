@@ -22,20 +22,17 @@ import static org.springframework.web.util.UriComponentsBuilder.fromPath;
 
 import com.nedap.archie.rm.ehr.Ehr;
 import com.nedap.archie.rm.ehr.EhrStatus;
-import com.nedap.archie.rm.support.identification.HierObjectId;
-import com.nedap.archie.rm.support.identification.ObjectRef;
-import java.net.URI;
 import java.util.Objects;
 import java.util.UUID;
 import org.ehrbase.api.exception.ObjectNotFoundException;
 import org.ehrbase.api.rest.HttpRestContext;
 import org.ehrbase.api.service.EhrService;
 import org.ehrbase.api.service.SystemService;
-import org.ehrbase.openehr.sdk.util.rmconstants.RmConstants;
 import org.ehrbase.rest.BaseController;
 import org.ehrbase.rest.openehr.specification.EhrApiSpecification;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -59,37 +56,36 @@ import org.springframework.web.bind.annotation.RestController;
 public class OpenehrEhrController extends BaseController implements EhrApiSpecification {
 
     private final EhrService ehrService;
-    private final SystemService systemService;
 
     @Autowired
-    public OpenehrEhrController(EhrService ehrService, SystemService systemService) {
+    public OpenehrEhrController(EhrService ehrService) {
         this.ehrService = Objects.requireNonNull(ehrService);
-        this.systemService = systemService;
+    }
+
+    /// Kept for subclasses written against the former constructor; the EHR representation is now built by
+    /// [EhrService#getEhr(UUID)], so `systemService` is no longer used.
+    ///
+    /// @deprecated use [#OpenehrEhrController(EhrService)]
+    @Deprecated(forRemoval = true)
+    public OpenehrEhrController(EhrService ehrService, SystemService systemService) {
+        this(ehrService);
     }
 
     @PostMapping(
             consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_XML_VALUE},
             produces = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_XML_VALUE})
     @ResponseStatus(value = HttpStatus.CREATED)
-    public ResponseEntity<Ehr> createEhr(
+    public ResponseEntity<?> createEhr(
             @RequestHeader(value = BaseController.OPENEHR_VERSION, required = false) String openehrVersion,
             @RequestHeader(value = BaseController.OPENEHR_AUDIT_DETAILS, required = false) String openehrAuditDetails,
-            @RequestHeader(value = PREFER, required = false, defaultValue = RETURN_MINIMAL) String prefer,
+            @RequestHeader(value = PREFER, required = false) String prefer,
             @RequestBody(required = false) EhrStatus ehrStatus) {
 
         UUID ehrId = ehrService.create(null, ehrStatus);
 
         HttpRestContext.register(EHR_ID, ehrId);
 
-        // initialize HTTP 201 Created body builder
-        ResponseEntity.BodyBuilder bodyBuilder = responseBuilder(HttpStatus.CREATED, ehrId);
-
-        // return either representation body or only the created response
-        if (RETURN_REPRESENTATION.equals(prefer)) {
-            return bodyBuilder.body(ehrResponseData(ehrId));
-        } else {
-            return bodyBuilder.build();
-        }
+        return createdResponse(ehrId, prefer);
     }
 
     @PutMapping(
@@ -97,7 +93,7 @@ public class OpenehrEhrController extends BaseController implements EhrApiSpecif
             consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_XML_VALUE},
             produces = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_XML_VALUE})
     @ResponseStatus(value = HttpStatus.CREATED)
-    public ResponseEntity<Ehr> createEhrWithId(
+    public ResponseEntity<?> createEhrWithId(
             @RequestHeader(value = BaseController.OPENEHR_VERSION, required = false) String openehrVersion,
             @RequestHeader(value = BaseController.OPENEHR_AUDIT_DETAILS, required = false) String openehrAuditDetails,
             @RequestHeader(value = PREFER, required = false) String prefer,
@@ -109,15 +105,17 @@ public class OpenehrEhrController extends BaseController implements EhrApiSpecif
         UUID ehrId = ehrService.create(newEhrId, ehrStatus);
         createRestContext(ehrId);
 
-        // initialize HTTP 201 Created body builder
-        ResponseEntity.BodyBuilder bodyBuilder = responseBuilder(HttpStatus.CREATED, ehrId);
+        return createdResponse(ehrId, prefer);
+    }
 
-        // return either representation body or only the created response
-        if (RETURN_REPRESENTATION.equals(prefer)) {
-            return bodyBuilder.body(ehrResponseData(ehrId));
-        } else {
-            return bodyBuilder.build();
-        }
+    private ResponseEntity<?> createdResponse(UUID ehrId, String prefer) {
+        return preferResponse(
+                prefer,
+                ehrHeaders(ehrId),
+                HttpStatus.CREATED,
+                HttpStatus.CREATED,
+                ehrId.toString(),
+                () -> ehrService.getEhr(ehrId));
     }
 
     @GetMapping(
@@ -129,10 +127,9 @@ public class OpenehrEhrController extends BaseController implements EhrApiSpecif
         createRestContext(ehrId);
 
         // load the EHR response
-        Ehr ehrResponseData = ehrResponseData(ehrId);
+        Ehr ehrResponseData = ehrService.getEhr(ehrId);
 
-        // Return HTTP 200 OK body builder
-        return responseBuilder(HttpStatus.OK, ehrId).body(ehrResponseData);
+        return ResponseEntity.ok().headers(ehrHeaders(ehrId)).body(ehrResponseData);
     }
 
     /**
@@ -150,36 +147,18 @@ public class OpenehrEhrController extends BaseController implements EhrApiSpecif
                 .orElseThrow(() -> new ObjectNotFoundException("ehr", "No EHR with supplied subject parameters found"));
         createRestContext(ehrId);
 
-        // Return HTTP 200 OK body builder
-        Ehr ehrResponseData = ehrResponseData(ehrId);
-        return responseBuilder(HttpStatus.OK, ehrId).body(ehrResponseData);
+        Ehr ehrResponseData = ehrService.getEhr(ehrId);
+        return ResponseEntity.ok().headers(ehrHeaders(ehrId)).body(ehrResponseData);
     }
 
-    private Ehr ehrResponseData(UUID ehrId) {
+    private HttpHeaders ehrHeaders(UUID ehrId) {
 
-        EhrStatus ehrResult = ehrService.getEhrStatus(ehrId);
-        // populate maximum response data
-        return new Ehr(
-                new HierObjectId(systemService.getSystemId()),
-                new HierObjectId(ehrId.toString()),
-                ehrService.getCreationTime(ehrId),
-                null,
-                new ObjectRef<>(ehrResult.getUid(), "local", RmConstants.EHR_STATUS),
-                null,
-                null,
-                null);
-    }
-
-    private ResponseEntity.BodyBuilder responseBuilder(HttpStatus status, UUID ehrId) {
-
-        URI uri = createLocationUri(EHR, ehrId.toString());
-
-        // initialize HTTP 201 Created body builder
-        return ResponseEntity.status(status)
-                .location(uri)
-                .eTag("\"%s\"".formatted(ehrId.toString()))
-                // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
-                .lastModified(123124442);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setLocation(createLocationUri(EHR, ehrId.toString()));
+        headers.setETag("\"%s\"".formatted(ehrId.toString()));
+        // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
+        headers.setLastModified(123124442);
+        return headers;
     }
 
     private void createRestContext(UUID resultEhrId) {

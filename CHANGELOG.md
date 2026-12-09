@@ -7,6 +7,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [unreleased]
  ### Added
+- Full support of the openEHR REST API 1.1.0 `Prefer` header options `return=minimal`, `return=identifier` and `return=representation`
+  for creating and updating EHR, EHR_STATUS, COMPOSITION, DIRECTORY and CONTRIBUTION. `return=identifier` returns `{"uid": "..."}`
+  (the `ehr_id`, the new version uid or the contribution uid), a `Preference-Applied` header confirms the applied preference,
+  and the header is parsed per RFC 7240 (case-insensitive, quoted values, several preferences). Missing or unknown values still mean `return=minimal`.
+  Template upload and item tags parse `Prefer` the same way, so e.g. `Return=Representation` now returns the representation there, too. [CDR-2601]
  ### Changed 
  ### Fixed 
 - Template upload accepts an OPT that starts with a UTF-8 byte-order mark, fixes [#1665](https://github.com/ehrbase/ehrbase/issues/1665) [#1669](https://github.com/ehrbase/ehrbase/pull/1669)
