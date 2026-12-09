@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
 import com.nedap.archie.rm.archetyped.Locatable;
@@ -41,6 +42,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
+import org.springframework.dao.DuplicateKeyException;
 
 @SuppressWarnings({"unchecked", "rawtypes", "java:S119" // VH is ok
 })
@@ -173,6 +175,27 @@ public abstract class AbstractVersionedObjectRepositoryUpdateTest<
 
         doReturn(true).when(repository).hasEhr(EHR_ID);
         doReturn(mockResult(versionRecord)).when(repository).findVersionHeadRecords(any());
+
+        assertThatThrownBy(() -> callUpdate(repository, EHR_ID, versionedObject))
+                .isInstanceOf(PreconditionFailedException.class)
+                .hasMessage("If-Match version_uid does not match latest version");
+    }
+
+    @Test
+    void updateErrorConcurrentModification() {
+
+        O versionedObject = versionedObject(objectVersionId(2));
+        VH versionRecord = versionRecord(r -> {
+            r.set(AbstractVersionedObjectRepository.VERSION_PROTOTYPE.SYS_VERSION, 1);
+        });
+
+        doReturn(true).when(repository).hasEhr(EHR_ID);
+        doReturn(mockResult(versionRecord)).when(repository).findVersionHeadRecords(any());
+
+        // a concurrent update with the same If-Match has already copied version 1 to the history
+        doThrow(new DuplicateKeyException("comp_version_history_pkey"))
+                .when(repository)
+                .copyHeadToHistory(eq(versionRecord), any(), any());
 
         assertThatThrownBy(() -> callUpdate(repository, EHR_ID, versionedObject))
                 .isInstanceOf(PreconditionFailedException.class)
