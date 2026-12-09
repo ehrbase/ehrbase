@@ -32,8 +32,12 @@ import org.ehrbase.api.audit.CommitAuditHeaders;
 import org.ehrbase.api.exception.InvalidApiParameterException;
 import org.ehrbase.test.ServiceIntegrationTest;
 import org.ehrbase.util.UuidGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestPropertySource;
 
 @ServiceIntegrationTest
 class ContributionRepositoryIT {
@@ -78,14 +82,30 @@ class ContributionRepositoryIT {
         }
     }
 
-    @Test
-    void rejectsABrokenRuleAndRollsTheCommitBack() {
-        CommitAuditHeaders sent = new CommitAuditHeaders("553", null, null, null, null, null, null, null);
+    @ParameterizedTest
+    @CsvSource({"553,", ",other.system"})
+    void rejectsABrokenRuleAndRollsTheCommitBack(String lifecycleState, String systemId) {
+        CommitAuditHeaders sent = new CommitAuditHeaders(lifecycleState, null, null, systemId, null, null, null, null);
 
         assertThatThrownBy(() -> ScopedValue.where(CommitAuditHeaders.SENT, sent)
                         .run(() -> ehrRepository.commit(ehrId, ehrStatus(), null, null)))
                 .isInstanceOf(InvalidApiParameterException.class);
         assertThat(ehrRepository.hasEhr(ehrId)).isFalse();
+    }
+
+    @Nested
+    @TestPropertySource(properties = "ehrbase.validation.validate-audit-system-id=false")
+    class WithoutAuditSystemIdValidation {
+
+        @Test
+        void ignoresAnotherSystemId() {
+            CommitAuditHeaders sent = new CommitAuditHeaders(null, null, null, "other.system", null, null, null, null);
+
+            ScopedValue.where(CommitAuditHeaders.SENT, sent)
+                    .run(() -> ehrRepository.commit(ehrId, ehrStatus(), null, null));
+
+            assertThat(ehrRepository.hasEhr(ehrId)).isTrue();
+        }
     }
 
     private EhrStatus ehrStatus() {
