@@ -92,6 +92,7 @@ import org.jooq.TableField;
 import org.jooq.UpdatableRecord;
 import org.jooq.impl.DSL;
 import org.jooq.impl.SQLDataType;
+import org.springframework.dao.DuplicateKeyException;
 
 public abstract class AbstractVersionedObjectRepository<
         VR extends UpdatableRecord,
@@ -498,7 +499,12 @@ public abstract class AbstractVersionedObjectRepository<
             }
 
         } else {
-            copyHeadToHistory(versionHeads.getFirst(), now, HistoryOperation.UPDATE);
+            try {
+                copyHeadToHistory(versionHeads.getFirst(), now, HistoryOperation.UPDATE);
+            } catch (DuplicateKeyException _) {
+                // concurrent modification: another update already moved this version to the history
+                throw new PreconditionFailedException(NOT_MATCH_LATEST_VERSION);
+            }
             deleteHead(condition, headVersion, PreconditionFailedException::new);
         }
 
