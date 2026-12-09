@@ -25,4 +25,5 @@ public record ValidationProperties(
         boolean validateRmConstraints,
         boolean checkForExtraNodes,
         boolean validateFolders,
-        @DefaultValue("true") boolean validateTemporalPatterns) {}
+        @DefaultValue("true") boolean validateTemporalPatterns,
+        @DefaultValue("true") boolean validateAuditSystemId) {}

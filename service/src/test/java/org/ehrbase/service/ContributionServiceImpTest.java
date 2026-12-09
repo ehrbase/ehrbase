@@ -32,6 +32,7 @@ import org.ehrbase.api.exception.InvalidApiParameterException;
 import org.ehrbase.api.exception.StateConflictException;
 import org.ehrbase.api.service.SystemService;
 import org.ehrbase.openehr.sdk.response.dto.ContributionCreateDto;
+import org.ehrbase.service.validation.ValidationProperties;
 import org.junit.jupiter.api.Test;
 
 class ContributionServiceImpTest {
@@ -69,7 +70,7 @@ class ContributionServiceImpTest {
 
     @Test
     void checkSystemIdsAcceptsOwnOrMissingSystemIds() {
-        ContributionServiceImp service = serviceWithSystemId("local.ehrbase.org");
+        ContributionServiceImp service = serviceWithSystemId("local.ehrbase.org", true);
         ContributionCreateDto contribution = contribution(audit("local.ehrbase.org"), audit(null), null);
         contribution.getVersions().add(null);
 
@@ -78,7 +79,7 @@ class ContributionServiceImpTest {
 
     @Test
     void checkSystemIdsRejectsAnotherSystemIdInTheAuditOrAnyVersion() {
-        ContributionServiceImp service = serviceWithSystemId("local.ehrbase.org");
+        ContributionServiceImp service = serviceWithSystemId("local.ehrbase.org", true);
 
         assertThrows(
                 InvalidApiParameterException.class,
@@ -88,10 +89,21 @@ class ContributionServiceImpTest {
                 () -> service.checkSystemIds(contribution(audit("local.ehrbase.org"), audit("other.system"))));
     }
 
-    private static ContributionServiceImp serviceWithSystemId(String systemId) {
+    @Test
+    void checkSystemIdsAcceptsAnotherSystemIdWhenNotValidated() {
+        ContributionServiceImp service = serviceWithSystemId("local.ehrbase.org", false);
+        ContributionCreateDto contribution = contribution(audit("other.system"), audit("other.system"));
+
+        assertDoesNotThrow(() -> service.checkSystemIds(contribution));
+    }
+
+    private static ContributionServiceImp serviceWithSystemId(String systemId, boolean validateAuditSystemId) {
         SystemService systemService = mock(SystemService.class);
         when(systemService.getSystemId()).thenReturn(systemId);
-        return new ContributionServiceImp(null, null, null, null, systemService, null, null, null, null);
+        ValidationProperties validationProperties =
+                new ValidationProperties(true, true, true, true, validateAuditSystemId);
+        return new ContributionServiceImp(
+                null, null, null, null, systemService, null, null, null, null, validationProperties);
     }
 
     /// A contribution with the given audit and one version per commit audit.

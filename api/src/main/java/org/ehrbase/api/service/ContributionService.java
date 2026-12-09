@@ -106,7 +106,8 @@ public interface ContributionService {
      */
     UUID commitContribution(UUID ehrId, ContributionCreateDto contribution);
 
-    /// Rejects a contribution whose audits carry another system_id than this server's.
+    /// Rejects a contribution whose audits carry another system_id than this server's,
+    /// unless `ehrbase.validation.validate-audit-system-id` is off.
     /// Only the REST endpoint calls it, so the Message API keeps accepting such contributions.
     void checkSystemIds(ContributionCreateDto contribution);
 

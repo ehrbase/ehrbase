@@ -56,6 +56,7 @@ import org.ehrbase.repository.CompositionRepository;
 import org.ehrbase.repository.ContributionRepository;
 import org.ehrbase.repository.EhrFolderRepository;
 import org.ehrbase.repository.EhrRepository;
+import org.ehrbase.service.validation.ValidationProperties;
 import org.ehrbase.util.UuidGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -80,6 +81,8 @@ public class ContributionServiceImp implements ContributionService {
 
     private final EhrRepository ehrRepository;
 
+    private final ValidationProperties validationProperties;
+
     public enum SupportedVersionedObject {
         COMPOSITION,
         EHR_STATUS,
@@ -96,7 +99,8 @@ public class ContributionServiceImp implements ContributionService {
             ContributionRepository contributionRepository,
             CompositionRepository compositionRepository,
             EhrFolderRepository ehrFolderRepository,
-            EhrRepository ehrRepository) {
+            EhrRepository ehrRepository,
+            ValidationProperties validationProperties) {
 
         this.compositionService = compositionService;
         this.ehrService = ehrService;
@@ -107,6 +111,7 @@ public class ContributionServiceImp implements ContributionService {
         this.compositionRepository = compositionRepository;
         this.ehrFolderRepository = ehrFolderRepository;
         this.ehrRepository = ehrRepository;
+        this.validationProperties = validationProperties;
     }
 
     /**
@@ -125,6 +130,9 @@ public class ContributionServiceImp implements ContributionService {
 
     @Override
     public void checkSystemIds(ContributionCreateDto contribution) {
+        if (!validationProperties.validateAuditSystemId()) {
+            return;
+        }
         String configured = systemService.getSystemId();
         Stream.concat(
                         Stream.of(contribution.getAudit()),

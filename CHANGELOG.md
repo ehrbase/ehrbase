@@ -7,7 +7,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [unreleased]
  ### Added
+- Request headers `openehr-version` and `openehr-audit-details` are applied to the audit of direct commits through the openEHR REST API [#1668](https://github.com/ehrbase/ehrbase/pull/1668)
  ### Changed 
+- A `system_id` sent for an audit must match the system id of the server; `ehrbase.validation.validate-audit-system-id` (default `true`) switches the check [#1668](https://github.com/ehrbase/ehrbase/pull/1668)
  ### Fixed 
 
 ## [2.40.0]

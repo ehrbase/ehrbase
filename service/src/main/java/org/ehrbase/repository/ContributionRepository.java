@@ -42,6 +42,7 @@ import org.ehrbase.jooq.pg.tables.records.ContributionRecord;
 import org.ehrbase.openehr.sdk.serialisation.jsonencoding.CanonicalJson;
 import org.ehrbase.service.TimeProvider;
 import org.ehrbase.service.UserService;
+import org.ehrbase.service.validation.ValidationProperties;
 import org.ehrbase.util.UuidGenerator;
 import org.jooq.DSLContext;
 import org.jooq.JSONB;
@@ -60,19 +61,22 @@ public class ContributionRepository {
     private final PartyProxyRepository partyProxyRepository;
 
     private final TimeProvider timeProvider;
+    private final ValidationProperties validationProperties;
 
     public ContributionRepository(
             DSLContext context,
             SystemService systemService,
             UserService userService,
             PartyProxyRepository partyProxyRepository,
-            TimeProvider timeProvider) {
+            TimeProvider timeProvider,
+            ValidationProperties validationProperties) {
         this.context = context;
         this.systemService = systemService;
         this.userService = userService;
         this.partyProxyRepository = partyProxyRepository;
 
         this.timeProvider = timeProvider;
+        this.validationProperties = validationProperties;
     }
 
     /**
@@ -122,7 +126,9 @@ public class ContributionRepository {
     private void mergeSent(
             CommitAuditHeaders sent, ContributionChangeType defaultChangeType, AuditDetailsRecord auditDetailsRecord) {
         CommitAuditRules.checkLifecycleState(sent.lifecycleState());
-        CommitAuditRules.checkSystemId(sent.systemId(), systemService.getSystemId());
+        if (validationProperties.validateAuditSystemId()) {
+            CommitAuditRules.checkSystemId(sent.systemId(), systemService.getSystemId());
+        }
         auditDetailsRecord.setChangeType(to(CommitAuditRules.changeType(sent.changeType(), defaultChangeType)));
         auditDetailsRecord.setDescription(sent.description());
         PartyIdentified committer = CommitAuditRules.committer(

@@ -98,6 +98,8 @@ ehrbase:
     validate-folders: true
     # If Date/time pattern constraints from templates are validated
     validate-temporal-patterns: true
+    # If a system_id sent for an audit must match the system id of this server (server.nodename)
+    validate-audit-system-id: true
   versioning:
     ehr-folder:
       # Controls how much of a folder's data is kept in the history tables.
