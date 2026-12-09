@@ -20,6 +20,7 @@ package org.ehrbase.configuration.config.security;
 import static org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.pathPattern;
 
 import org.apache.commons.lang3.StringUtils;
+import org.ehrbase.rest.BaseController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,6 +39,8 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.firewall.HttpFirewall;
+import org.springframework.security.web.firewall.StrictHttpFirewall;
 
 /**
  * {@link Configuration} for secured endpoint authentication.
@@ -82,6 +85,18 @@ public class SecurityConfiguration {
                     }
                 })
                 .build();
+    }
+
+    /// Also allows header values sent as UTF-8.
+    /// The container reads header bytes as ISO-8859-1, and the default check then finds control characters
+    /// in the bytes of many UTF-8 characters, such as "ß". Such a value is allowed when it is valid UTF-8
+    /// and passes the default check as UTF-8 text.
+    @Bean
+    public HttpFirewall httpFirewall() {
+        StrictHttpFirewall firewall = new StrictHttpFirewall();
+        firewall.setAllowedHeaderValues(value -> StrictHttpFirewall.ALLOWED_HEADER_VALUES.test(value)
+                || StrictHttpFirewall.ALLOWED_HEADER_VALUES.test(BaseController.asUtf8(value)));
+        return firewall;
     }
 
     @Bean
