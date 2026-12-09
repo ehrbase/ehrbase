@@ -24,6 +24,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
 import org.ehrbase.api.exception.InvalidApiParameterException;
@@ -32,10 +33,14 @@ import org.ehrbase.api.exception.ObjectNotFoundException;
 import org.ehrbase.api.exception.ValidationException;
 import org.ehrbase.openehr.sdk.response.dto.ehrscape.CompositionFormat;
 import org.ehrbase.rest.openehr.format.CompositionRepresentation;
+import org.ehrbase.rest.openehr.format.IdentifierResponse;
 import org.ehrbase.rest.openehr.format.OpenEHRMediaType;
+import org.ehrbase.rest.openehr.format.PreferReturn;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.util.MimeTypeUtils;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -55,9 +60,15 @@ public abstract class BaseController {
 
     public static final String PREFER = "Prefer";
 
+    /// @deprecated use [PreferReturn#headerValue()] of [PreferReturn#MINIMAL]
+    @Deprecated(forRemoval = true)
     public static final String RETURN_MINIMAL = "return=minimal";
 
+    /// @deprecated use [PreferReturn#headerValue()] of [PreferReturn#REPRESENTATION]
+    @Deprecated(forRemoval = true)
     public static final String RETURN_REPRESENTATION = "return=representation";
+
+    public static final String PREFERENCE_APPLIED = "Preference-Applied";
 
     // Fixed header identifiers
     public static final String CONTENT_TYPE = HttpHeaders.CONTENT_TYPE;
@@ -328,23 +339,113 @@ public abstract class BaseController {
     protected MediaType resolveContentType(
             String acceptHeader, MediaType defaultMediaType, MediaType... supportedMediaTypes) {
 
+        return findContentType(acceptHeader, defaultMediaType, supportedMediaTypes)
+                .orElseThrow(() -> new InvalidApiParameterException("Wrong Content-Type header in request"));
+    }
+
+    private static Optional<MediaType> findContentType(
+            String acceptHeader, MediaType defaultMediaType, MediaType... supportedMediaTypes) {
+
         List<MediaType> mediaTypes = MediaType.parseMediaTypes(acceptHeader);
         if (mediaTypes.isEmpty()) {
-            return defaultMediaType;
+            return Optional.of(defaultMediaType);
         }
 
         MimeTypeUtils.sortBySpecificity(mediaTypes);
-        MediaType contentType = mediaTypes.stream()
-                .filter(type -> Stream.concat(Stream.of(defaultMediaType), Arrays.stream(supportedMediaTypes))
-                        .anyMatch(type::isCompatibleWith))
-                .findFirst()
-                .orElseThrow(() -> new InvalidApiParameterException("Wrong Content-Type header in request"));
+        List<MediaType> candidates = Stream.concat(Stream.of(defaultMediaType), Arrays.stream(supportedMediaTypes))
+                .toList();
+        return mediaTypes.stream()
+                .flatMap(type -> candidates.stream()
+                        .filter(type::isCompatibleWith)
+                        .findFirst()
+                        // a wildcard such as */* or application/*+xml is no valid Content-Type
+                        .map(candidate -> type.isWildcardType() || type.isWildcardSubtype() ? candidate : type)
+                        .stream())
+                .findFirst();
+    }
 
-        if (contentType.equals(MediaType.ALL)) {
-            return defaultMediaType;
+    /// Resolves the content type of a write response body. Call it before the write, so an unsupported
+    /// `Accept` header is rejected before anything is stored.
+    ///
+    /// @param prefer raw `Prefer` request header, may be `null`
+    /// @param accept raw `Accept` request header, may be `null`
+    /// @return the content type, or `null` for `return=minimal`, which has no body and accepts any `Accept`
+    /// @throws NotAcceptableException if a body is requested and `accept` allows neither JSON nor XML
+    protected MediaType resolveWriteContentType(String prefer, String accept) {
+        if (!PreferReturn.of(prefer).hasBody()) {
+            return null;
         }
+        return findContentType(accept, MediaType.APPLICATION_JSON, MediaType.APPLICATION_XML)
+                .orElseThrow(() -> new NotAcceptableException("Accept header allows neither JSON nor XML"));
+    }
 
-        return contentType;
+    /// Builds the response of a `POST` or `PUT` according to the `return` preference of the `Prefer` request
+    /// header (openEHR REST API 1.1.0):
+    ///
+    /// - `return=minimal` (also for an absent header or an unknown value): no body, `minimalStatus`
+    /// - `return=identifier`: [IdentifierResponse] `{"uid": "<uid>"}`, `status`
+    /// - `return=representation`: the full resource, `status`
+    ///
+    /// A supported `return` preference sent by the client is confirmed with a `Preference-Applied` header
+    /// (RFC 7240).
+    ///
+    /// @param prefer             raw `Prefer` request header, may be `null`
+    /// @param headers            response headers (`Location`, `ETag`, ...), extended by this method
+    /// @param status             status of a response with a body
+    /// @param minimalStatus      status of a `return=minimal` response
+    /// @param uid                identifier returned for `return=identifier`
+    /// @param representationType content type of the representation, used only if `headers` do not
+    ///                           define one yet, evaluated only for a response with a body; `null`
+    ///                           leaves it to content negotiation. The identifier body is XML if the
+    ///                           representation is XML, otherwise JSON.
+    /// @param representation     full resource returned for `return=representation`, evaluated only then
+    /// @return the response
+    protected static ResponseEntity<Object> preferResponse(
+            String prefer,
+            HttpHeaders headers,
+            HttpStatus status,
+            HttpStatus minimalStatus,
+            String uid,
+            Supplier<MediaType> representationType,
+            Supplier<?> representation) {
+
+        Optional<PreferReturn> requested = PreferReturn.find(prefer);
+        PreferReturn applied = requested.orElse(PreferReturn.MINIMAL);
+        Object body = null;
+        if (applied.hasBody()) {
+            body = applied == PreferReturn.IDENTIFIER ? new IdentifierResponse(uid) : representation.get();
+        }
+        if (body == null) {
+            // confirm only a preference the response honours: no body is not the requested representation
+            requested.filter(p -> !p.hasBody()).ifPresent(p -> headers.set(PREFERENCE_APPLIED, p.headerValue()));
+            return new ResponseEntity<>(headers, minimalStatus);
+        }
+        requested.ifPresent(p -> headers.set(PREFERENCE_APPLIED, p.headerValue()));
+
+        if (headers.getContentType() == null) {
+            Optional.ofNullable(representationType.get())
+                    .map(type -> applied == PreferReturn.IDENTIFIER ? identifierType(type) : type)
+                    .ifPresent(headers::setContentType);
+        }
+        return new ResponseEntity<>(body, headers, status);
+    }
+
+    private static MediaType identifierType(MediaType representationType) {
+        return representationType.isCompatibleWith(MediaType.APPLICATION_XML)
+                ? MediaType.APPLICATION_XML
+                : MediaType.APPLICATION_JSON;
+    }
+
+    /// Like [#preferResponse(String, HttpHeaders, HttpStatus, HttpStatus, String, Supplier, Supplier)], but leaves
+    /// the content type of the body to Spring's content negotiation (the `produces` of the mapping).
+    protected static ResponseEntity<Object> preferResponse(
+            String prefer,
+            HttpHeaders headers,
+            HttpStatus status,
+            HttpStatus minimalStatus,
+            String uid,
+            Supplier<?> representation) {
+        return preferResponse(prefer, headers, status, minimalStatus, uid, () -> null, representation);
     }
 
     protected static Optional<OffsetDateTime> decodeVersionAtTime(String versionAtTimeParam) {

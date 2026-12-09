@@ -38,11 +38,13 @@ import org.ehrbase.api.exception.InvalidApiParameterException;
 import org.ehrbase.api.exception.ObjectNotFoundException;
 import org.ehrbase.api.service.EhrService;
 import org.ehrbase.rest.BaseController;
+import org.ehrbase.rest.openehr.format.IdentifierResponse;
+import org.ehrbase.rest.openehr.format.PreferReturn;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mockito;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -181,8 +183,16 @@ class OpenehrEhrStatusControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "return=minimal", "return=representation"})
-    void updateEhrStatus(String prefer) {
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "''|MINIMAL|",
+                "return=minimal|MINIMAL|return=minimal",
+                "return=representation|REPRESENTATION|return=representation",
+                "return=identifier|IDENTIFIER|return=identifier",
+                "respond-async, RETURN=\"Identifier\"|IDENTIFIER|return=identifier"
+            })
+    void updateEhrStatus(String prefer, PreferReturn expected, String preferenceApplied) {
 
         UUID ehrId = UUID.fromString("d83a16ae-2644-4706-8911-282772c10137");
         UUID ehrStatusId = UUID.fromString("305eb2fd-c228-445c-ada7-5429d852fbb2");
@@ -197,16 +207,25 @@ class OpenehrEhrStatusControllerTest {
                 .when(mockEhrService)
                 .getEhrStatusAtVersion(ehrId, ehrStatusId, 3);
 
-        ResponseEntity<EhrStatus> response =
+        ResponseEntity<?> response =
                 controller().updateEhrStatus(ehrId, currentVersionId.getValue(), prefer, ehrStatus);
 
         var body = response.getBody();
-        if (prefer.equals(BaseController.RETURN_REPRESENTATION)) {
-            assertEhrStatusResponseData(response, ehrStatus, ehrId, nextVersionId, "Tue, 16 Jul 2024 12:00:00 GMT");
-        } else {
-            assertResponse(HttpStatus.NO_CONTENT, response, ehrId, nextVersionId, "Tue, 16 Jul 2024 12:00:00 GMT");
-            assertThat(body).isNull();
+        switch (expected) {
+            case REPRESENTATION ->
+                assertEhrStatusResponseData(response, ehrStatus, ehrId, nextVersionId, "Tue, 16 Jul 2024 12:00:00 GMT");
+            case IDENTIFIER -> {
+                assertResponse(HttpStatus.OK, response, ehrId, nextVersionId, "Tue, 16 Jul 2024 12:00:00 GMT");
+                assertThat(body).isEqualTo(new IdentifierResponse(nextVersionId.getValue()));
+            }
+            case MINIMAL -> {
+                assertResponse(HttpStatus.NO_CONTENT, response, ehrId, nextVersionId, "Tue, 16 Jul 2024 12:00:00 GMT");
+                assertThat(body).isNull();
+            }
         }
+
+        assertThat(response.getHeaders().getFirst(BaseController.PREFERENCE_APPLIED))
+                .isEqualTo(preferenceApplied);
     }
 
     private void runTestWithMockResult(BiFunction<UUID, EhrStatus, ResponseEntity<EhrStatus>> consumer) {
@@ -227,7 +246,7 @@ class OpenehrEhrStatusControllerTest {
     }
 
     private static void assertEhrStatusResponseData(
-            ResponseEntity<EhrStatus> response,
+            ResponseEntity<?> response,
             EhrStatus expectedEhrStatusDto,
             UUID ehrId,
             ObjectVersionId versionId,
@@ -238,11 +257,7 @@ class OpenehrEhrStatusControllerTest {
     }
 
     private static void assertResponse(
-            HttpStatus status,
-            ResponseEntity<EhrStatus> response,
-            UUID ehrId,
-            ObjectVersionId versionId,
-            String lastModified) {
+            HttpStatus status, ResponseEntity<?> response, UUID ehrId, ObjectVersionId versionId, String lastModified) {
 
         assertThat(response.getStatusCode()).isEqualTo(status);
         assertThat(response.getHeaders().get(HttpHeaders.LOCATION))
@@ -253,10 +268,10 @@ class OpenehrEhrStatusControllerTest {
     }
 
     private static void assertEhrStatusResponseDataBody(
-            ResponseEntity<EhrStatus> response, EhrStatus expectedEhrStatusDto, ObjectVersionId versionId) {
+            ResponseEntity<?> response, EhrStatus expectedEhrStatusDto, ObjectVersionId versionId) {
 
-        var body = response.getBody();
-        assertThat(body).isNotNull();
+        assertThat(response.getBody()).isInstanceOf(EhrStatus.class);
+        EhrStatus body = (EhrStatus) response.getBody();
         assertThat(body.getUid()).describedAs("Must have next version ID").isEqualTo(versionId);
         assertThat(body.getArchetypeNodeId())
                 .describedAs("Must be default archetype for EHR_STATUS")

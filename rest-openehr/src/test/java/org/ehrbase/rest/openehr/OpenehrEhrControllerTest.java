@@ -29,6 +29,8 @@ import static org.mockito.Mockito.when;
 
 import com.nedap.archie.rm.ehr.Ehr;
 import com.nedap.archie.rm.ehr.EhrStatus;
+import com.nedap.archie.rm.support.identification.HierObjectId;
+import com.nedap.archie.rm.support.identification.ObjectRef;
 import com.nedap.archie.rm.support.identification.ObjectVersionId;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,12 +38,16 @@ import java.util.function.Supplier;
 import org.ehrbase.api.exception.InvalidApiParameterException;
 import org.ehrbase.api.exception.ObjectNotFoundException;
 import org.ehrbase.api.service.EhrService;
+import org.ehrbase.api.service.SystemService;
+import org.ehrbase.openehr.sdk.util.rmconstants.RmConstants;
 import org.ehrbase.rest.BaseController;
+import org.ehrbase.rest.openehr.format.IdentifierResponse;
+import org.ehrbase.rest.openehr.format.PreferReturn;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mockito;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -54,8 +60,7 @@ class OpenehrEhrControllerTest {
 
     private final EhrService mockEhrService = mock();
 
-    private final OpenehrEhrController spyController =
-            spy(new OpenehrEhrController(mockEhrService, () -> "test.ehr.controller"));
+    private final OpenehrEhrController spyController = spy(new OpenehrEhrController(mockEhrService));
 
     @BeforeEach
     void setUp() {
@@ -73,52 +78,107 @@ class OpenehrEhrControllerTest {
         return spyController;
     }
 
+    private static Ehr ehr(UUID ehrId, EhrStatus ehrStatus) {
+        return new Ehr(
+                new HierObjectId("test.ehr.controller"),
+                new HierObjectId(ehrId.toString()),
+                null,
+                null,
+                new ObjectRef<>(ehrStatus.getUid(), "local", RmConstants.EHR_STATUS),
+                null,
+                null,
+                null);
+    }
+
     private EhrStatus ehrStatus() {
         return OpenehrEhrStatusControllerTest.ehrStatus(
                 new ObjectVersionId(UUID.randomUUID().toString(), "system", "1"), true, true);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"", "return=minimal", "return=representation"})
-    void createEhr(String prefer) {
+    @Test
+    // safe: tests the constructor deprecated for removal on purpose, it stays until removed
+    @SuppressWarnings("removal")
+    void deprecatedConstructorUsesEhrService() {
 
         UUID ehrId = UUID.fromString("a6ddec4c-a68a-49ef-963e-3e0bc1970a28");
-        runCreateTest(ehrId, ehrStatus(), prefer, () -> {
+        when(mockEhrService.create(isNull(), any())).thenReturn(ehrId);
+        var controller = spy(new OpenehrEhrController(mockEhrService, mock(SystemService.class)));
+        doReturn(CONTEXT_PATH).when(controller).getContextPath();
+
+        ResponseEntity<?> response = controller.createEhr("1.0.3", null, "return=identifier", null);
+
+        assertThat(response.getBody()).isEqualTo(new IdentifierResponse(ehrId.toString()));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "''|MINIMAL|",
+                "return=minimal|MINIMAL|return=minimal",
+                "return=representation|REPRESENTATION|return=representation",
+                "return=identifier|IDENTIFIER|return=identifier"
+            })
+    void createEhr(String prefer, PreferReturn expected, String preferenceApplied) {
+
+        UUID ehrId = UUID.fromString("a6ddec4c-a68a-49ef-963e-3e0bc1970a28");
+        runCreateTest(ehrId, ehrStatus(), prefer, expected, preferenceApplied, () -> {
             when(mockEhrService.create(isNull(), any())).thenReturn(ehrId);
             return controller().createEhr("1.0.3", null, prefer, null);
         });
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "return=minimal", "return=representation"})
-    void createEhrWithStatus(String prefer) {
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "''|MINIMAL|",
+                "return=minimal|MINIMAL|return=minimal",
+                "return=representation|REPRESENTATION|return=representation",
+                "return=identifier|IDENTIFIER|return=identifier"
+            })
+    void createEhrWithStatus(String prefer, PreferReturn expected, String preferenceApplied) {
 
         var ehrStatus = ehrStatus();
         UUID ehrId = UUID.fromString("a6ddec4c-a68a-49ef-963e-3e0bc1970a28");
-        runCreateTest(ehrId, ehrStatus, prefer, () -> {
+        runCreateTest(ehrId, ehrStatus, prefer, expected, preferenceApplied, () -> {
             when(mockEhrService.create(isNull(), any())).thenReturn(ehrId);
             return controller().createEhr("1.0.3", null, prefer, ehrStatus);
         });
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "return=minimal", "return=representation"})
-    void createEhrWithId(String prefer) {
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "''|MINIMAL|",
+                "return=minimal|MINIMAL|return=minimal",
+                "return=representation|REPRESENTATION|return=representation",
+                "return=identifier|IDENTIFIER|return=identifier"
+            })
+    void createEhrWithId(String prefer, PreferReturn expected, String preferenceApplied) {
 
         UUID ehrId = UUID.fromString("a6ddec4c-a68a-49ef-963e-3e0bc1970a28");
-        runCreateTest(ehrId, ehrStatus(), prefer, () -> {
+        runCreateTest(ehrId, ehrStatus(), prefer, expected, preferenceApplied, () -> {
             when(mockEhrService.create(eq(ehrId), any())).thenReturn(ehrId);
             return controller().createEhrWithId("1.0.3", null, prefer, ehrId.toString(), null);
         });
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "return=minimal", "return=representation"})
-    void createEhrWithIdIdAndStatus(String prefer) {
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "''|MINIMAL|",
+                "return=minimal|MINIMAL|return=minimal",
+                "return=representation|REPRESENTATION|return=representation",
+                "return=identifier|IDENTIFIER|return=identifier"
+            })
+    void createEhrWithIdIdAndStatus(String prefer, PreferReturn expected, String preferenceApplied) {
 
         UUID ehrId = UUID.fromString("2eee20ea-67cc-449f-95bc-1dbdf6d3d0c1");
         var ehrStatus = ehrStatus();
-        runCreateTest(ehrId, ehrStatus, prefer, () -> {
+        runCreateTest(ehrId, ehrStatus, prefer, expected, preferenceApplied, () -> {
             when(mockEhrService.create(eq(ehrId), any())).thenReturn(ehrId);
             return controller().createEhrWithId("1.0.3", null, prefer, ehrId.toString(), ehrStatus);
         });
@@ -133,20 +193,29 @@ class OpenehrEhrControllerTest {
                 .hasMessage("EHR ID format not a UUID");
     }
 
-    private void runCreateTest(UUID ehrId, EhrStatus ehrStatus, String prefer, Supplier<ResponseEntity<Ehr>> creation) {
+    private void runCreateTest(
+            UUID ehrId,
+            EhrStatus ehrStatus,
+            String prefer,
+            PreferReturn expected,
+            String preferenceApplied,
+            Supplier<ResponseEntity<?>> creation) {
 
-        doReturn(ehrStatus).when(mockEhrService).getEhrStatus(ehrId);
+        doReturn(ehr(ehrId, ehrStatus)).when(mockEhrService).getEhr(ehrId);
 
         var response = creation.get();
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(response.getHeaders().get(HttpHeaders.LOCATION)).containsExactly(CONTEXT_PATH + "/ehr/" + ehrId);
 
         var body = response.getBody();
-        if (prefer.equals(BaseController.RETURN_REPRESENTATION)) {
-            assertResponseDataBody(response, ehrId, ehrStatus);
-        } else {
-            assertThat(body).isNull();
+        switch (expected) {
+            case REPRESENTATION -> assertResponseDataBody(response, ehrId, ehrStatus);
+            case IDENTIFIER -> assertThat(body).isEqualTo(new IdentifierResponse(ehrId.toString()));
+            case MINIMAL -> assertThat(body).isNull();
         }
+
+        assertThat(response.getHeaders().getFirst(BaseController.PREFERENCE_APPLIED))
+                .isEqualTo(preferenceApplied);
     }
 
     @Test
@@ -161,7 +230,7 @@ class OpenehrEhrControllerTest {
     @Test
     void getEhrByIdNotExist() {
 
-        when(mockEhrService.getEhrStatus(any()))
+        when(mockEhrService.getEhr(any()))
                 .thenThrow(new ObjectNotFoundException(
                         "ehr", "No EHR found with given ID: 46e8518f-e9b7-45de-b214-1588466d71d6"));
 
@@ -177,7 +246,7 @@ class OpenehrEhrControllerTest {
         UUID ehrId = UUID.fromString("0c1f9fce-05bd-4f6f-a558-fc27a2140795");
         var ehrStatus = ehrStatus();
 
-        when(mockEhrService.getEhrStatus(ehrId)).thenReturn(ehrStatus);
+        when(mockEhrService.getEhr(ehrId)).thenReturn(ehr(ehrId, ehrStatus));
 
         var response = controller().getEhrById(ehrId.toString());
         assertEhrResponseData(response, ehrId, ehrStatus);
@@ -201,7 +270,7 @@ class OpenehrEhrControllerTest {
         var ehrStatusDto = ehrStatus();
 
         when(mockEhrService.findBySubject("test_subject", "some:external:id")).thenReturn(Optional.of(ehrId));
-        when(mockEhrService.getEhrStatus(ehrId)).thenReturn(ehrStatusDto);
+        when(mockEhrService.getEhr(ehrId)).thenReturn(ehr(ehrId, ehrStatusDto));
 
         var response = controller().getEhrBySubject("test_subject", "some:external:id");
         assertEhrResponseData(response, ehrId, ehrStatusDto);
@@ -215,9 +284,9 @@ class OpenehrEhrControllerTest {
         assertResponseDataBody(response, ehrId, ehrStatus);
     }
 
-    private static void assertResponseDataBody(ResponseEntity<Ehr> response, UUID ehrId, EhrStatus ehrStatus) {
-        Ehr body = response.getBody();
-        assertThat(body).isNotNull();
+    private static void assertResponseDataBody(ResponseEntity<?> response, UUID ehrId, EhrStatus ehrStatus) {
+        assertThat(response.getBody()).isInstanceOf(Ehr.class);
+        Ehr body = (Ehr) response.getBody();
         assertThat(body.getEhrId().getValue()).isEqualTo(ehrId.toString());
         assertThat(body.getEhrStatus().getId()).isSameAs(ehrStatus.getUid());
     }

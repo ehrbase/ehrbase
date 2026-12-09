@@ -123,26 +123,14 @@ public class OpenehrCompositionController extends BaseController implements Comp
                 .orElseThrow(() -> new InternalServerException("Failed to create composition"));
         URI uri = createLocationUri(EHR, ehrId.toString(), COMPOSITION, compositionUuid.toString());
 
-        var respData = buildCompositionResponseData(
-                ehrId,
-                compositionUuid,
-                1,
-                RETURN_REPRESENTATION.equals(prefer) ? responseRepresentation : null,
+        var version = new CompositionVersion(ehrId, compositionUuid, 1);
+        return writeResponse(
+                prefer,
+                HttpStatus.CREATED,
+                version,
                 uri,
-                LocatableUtils.getTemplateId(compoObj));
-
-        // returns 201 with body + headers, 204 only with headers or 500 error depending on what processing above yields
-        return respData.map(i -> Optional.ofNullable(i.getResponseData())
-                        .map(StructuredString::getValue)
-                        .map(j -> ResponseEntity.created(uri)
-                                .headers(i.getHeaders())
-                                .body(j))
-                        // when the body is empty
-                        .orElse(ResponseEntity.noContent()
-                                .headers(i.getHeaders())
-                                .build()))
-                // when no response could be created at all
-                .orElse(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build());
+                LocatableUtils.getTemplateId(compoObj),
+                responseRepresentation);
     }
 
     @PutMapping(
@@ -189,7 +177,6 @@ public class OpenehrCompositionController extends BaseController implements Comp
                         "UUID from input must match given versioned_object_uid in request URL");
         });
 
-        final Optional<InternalResponse<CompositionResponseData>> respData;
         try {
             // If-Match may be sent with or without surrounding double quotes (RFC 7232 ETag form)
             ObjectVersionId ifMatchId = new ObjectVersionId(parseIfMatchHeaderValue(ifMatch));
@@ -202,25 +189,43 @@ public class OpenehrCompositionController extends BaseController implements Comp
 
             UUID compositionId = extractVersionedObjectUidFromVersionUid(compositionVersionUid);
             int nextVersion = LocatableUtils.uidVersion(ifMatchId).orElseThrow() + 1;
-            respData = buildCompositionResponseData(
-                    ehrId,
-                    compositionId,
-                    nextVersion,
-                    RETURN_REPRESENTATION.equals(prefer) ? responseRepresentation : null,
+            var version = new CompositionVersion(ehrId, compositionId, nextVersion);
+            return writeResponse(
+                    prefer,
+                    HttpStatus.OK,
+                    version,
                     uri,
-                    LocatableUtils.getTemplateId(compoObj));
+                    LocatableUtils.getTemplateId(compoObj),
+                    responseRepresentation);
         } catch (ObjectNotFoundException e) { // composition not found
             return ResponseEntity.notFound().build();
         } // composition input not parsable / buildable -> bad request handled by BaseController class
+    }
 
-        // returns 200 with body + headers, 204 only with headers or 500 error depending on what processing above yields
-        return respData.map(i -> Optional.ofNullable(i.getResponseData())
-                        .map(StructuredString::getValue)
-                        .map(j -> ResponseEntity.ok().headers(i.getHeaders()).body(j))
-                        .orElse(ResponseEntity.noContent()
-                                .headers(i.getHeaders())
-                                .build()))
-                .orElse(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build());
+    /// Builds the response of a `POST` or `PUT` of the written composition `version`, and registers its rest
+    /// context.
+    private ResponseEntity<?> writeResponse(
+            String prefer,
+            HttpStatus status,
+            CompositionVersion version,
+            URI uri,
+            @Nullable String templateId,
+            CompositionRepresentation responseRepresentation) {
+
+        registerRestContext(version.ehrId(), version.compositionId(), version.version(), templateId);
+        String versionUid = versionUid(version.compositionId(), version.version());
+        return preferResponse(
+                prefer,
+                compositionHeaders(versionUid, uri),
+                status,
+                HttpStatus.NO_CONTENT,
+                versionUid,
+                () -> responseRepresentation.mediaType,
+                () -> compositionService
+                        .serialize(
+                                retrieveComposition(version.ehrId(), version.compositionId(), version.version()),
+                                responseRepresentation.format)
+                        .getValue());
     }
 
     @DeleteMapping("/{ehr_id}/composition/{preceding_version_uid}")
@@ -273,6 +278,11 @@ public class OpenehrCompositionController extends BaseController implements Comp
         }
     }
 
+    private String versionUid(UUID compositionId, int version) {
+        return new ObjectVersionId(compositionId.toString(), systemService.getSystemId(), Integer.toString(version))
+                .getValue();
+    }
+
     private String getLocationUrl(UUID versionedObjectUid, UUID ehrId, int version) {
         if (version == 0) {
             version = compositionService.getLastVersionNumber(ehrId, versionedObjectUid);
@@ -318,18 +328,14 @@ public class OpenehrCompositionController extends BaseController implements Comp
 
         URI uri = createLocationUri(EHR, ehrId.toString(), COMPOSITION, versionedObjectUid);
 
-        Optional<InternalResponse<CompositionResponseData>> respData =
-                buildCompositionResponseData(ehrId, compositionUid, version, responseRepresentation, uri, null);
+        InternalResponse<CompositionResponseData> respData =
+                buildCompositionResponseData(ehrId, compositionUid, version, responseRepresentation, uri);
 
-        // returns 200 with body + headers, 204 only with headers or 500 error depending on what processing above yields
-        return respData.map(i -> Optional.ofNullable(i.getResponseData().getValue())
-                        .map(j -> ResponseEntity.ok().headers(i.getHeaders()).body(j))
-                        // when the body is empty
-                        .orElse(ResponseEntity.noContent()
-                                .headers(i.getHeaders())
-                                .build()))
-                // when no response could be created at all
-                .orElse(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build());
+        return Optional.ofNullable(respData.getResponseData().getValue())
+                .map(body -> ResponseEntity.ok().headers(respData.getHeaders()).body(body))
+                .orElse(ResponseEntity.noContent()
+                        .headers(respData.getHeaders())
+                        .build());
     }
 
     private OptionalInt getVersionByTimestamp(String versionAtTime, UUID compositionUid) {
@@ -340,56 +346,40 @@ public class OpenehrCompositionController extends BaseController implements Comp
     }
 
     /**
-     * Builder method to prepare appropriate HTTP response. Flexible to either allow minimal or full
-     * representation of resource.
+     * Builds the response of a GET: the composition in the requested representation and its headers.
      *
      * @param ehrId                  ID of the affected EHR
      * @param compositionId          ID of the composition
-     * @param version                0 if latest, otherwise integer of specific version.
+     * @param version                version of the composition
      * @param responseRepresentation Response Content-Type and {@link org.ehrbase.openehr.sdk.response.dto.ehrscape.CompositionFormat}
      *                               the response should be delivered in, as given by request
      * @param uri                    Location of resource
-     * @param contextTemplateId      The template id of the composition, if available a priori in the caller context
-     * @return A response containing the headers and, if not null, the composition data (the body of the response)
+     * @return the composition data (the body of the response) and the headers
      */
-    private Optional<InternalResponse<CompositionResponseData>> buildCompositionResponseData(
-            UUID ehrId,
-            UUID compositionId,
-            int version,
-            CompositionRepresentation responseRepresentation,
-            URI uri,
-            @Nullable String contextTemplateId) {
+    private InternalResponse<CompositionResponseData> buildCompositionResponseData(
+            UUID ehrId, UUID compositionId, int version, CompositionRepresentation responseRepresentation, URI uri) {
 
-        HttpHeaders respHeaders = new HttpHeaders();
-        respHeaders.setLocation(uri);
-        respHeaders.setETag("\"" + compositionId + "::" + systemService.getSystemId() + "::" + version + "\"");
+        HttpHeaders respHeaders = compositionHeaders(versionUid(compositionId, version), uri);
+
+        Composition composition = retrieveComposition(ehrId, compositionId, version);
+        StructuredString ss = compositionService.serialize(composition, responseRepresentation.format);
+        respHeaders.setContentType(responseRepresentation.mediaType);
+
+        registerRestContext(ehrId, compositionId, version, LocatableUtils.getTemplateId(composition));
+
+        return new InternalResponse<>(new CompositionResponseData(ss.getValue(), ss.getFormat()), respHeaders);
+    }
+
+    private static HttpHeaders compositionHeaders(String versionUid, URI uri) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setLocation(uri);
+        headers.setETag("\"" + versionUid + "\"");
         // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
-        respHeaders.setLastModified(123124442);
+        headers.setLastModified(123124442);
+        return headers;
+    }
 
-        String templateId;
-        CompositionResponseData compositionData;
-
-        if (responseRepresentation == null) {
-            templateId = contextTemplateId;
-            compositionData = null;
-
-        } else {
-            // if a representation is retuned, the following casting can be executed and data manipulated by reference
-            // (handled by temporary variable)
-
-            Composition composition = compositionService
-                    .retrieve(ehrId, compositionId, version)
-                    .orElseThrow(() -> new ObjectNotFoundException(COMPOSITION, "Couldn't retrieve composition"));
-
-            templateId = LocatableUtils.getTemplateId(composition);
-
-            StructuredString ss = compositionService.serialize(composition, responseRepresentation.format);
-            compositionData = new CompositionResponseData(ss.getValue(), ss.getFormat());
-
-            // finally set last header
-            respHeaders.setContentType(responseRepresentation.mediaType);
-        }
-
+    private void registerRestContext(UUID ehrId, UUID compositionId, int version, @Nullable String templateId) {
         HttpRestContext.register(
                 EHR_ID,
                 ehrId,
@@ -397,7 +387,13 @@ public class OpenehrCompositionController extends BaseController implements Comp
                 getLocationUrl(compositionId, ehrId, version),
                 TEMPLATE_ID,
                 templateId);
-
-        return Optional.of(new InternalResponse<>(compositionData, respHeaders));
     }
+
+    private Composition retrieveComposition(UUID ehrId, UUID compositionId, int version) {
+        return compositionService
+                .retrieve(ehrId, compositionId, version)
+                .orElseThrow(() -> new ObjectNotFoundException(COMPOSITION, "Couldn't retrieve composition"));
+    }
+
+    private record CompositionVersion(UUID ehrId, UUID compositionId, int version) {}
 }

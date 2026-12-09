@@ -20,8 +20,15 @@ package org.ehrbase.rest.openehr.specification;
 import com.nedap.archie.rm.changecontrol.Contribution;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.ehrbase.openehr.sdk.response.dto.ContributionCreateDto;
+import org.ehrbase.rest.BaseController;
+import org.ehrbase.rest.openehr.format.IdentifierResponse;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 @Tag(name = "CONTRIBUTION")
@@ -33,8 +40,36 @@ public interface ContributionApiSpecification {
             externalDocs =
                     @ExternalDocumentation(
                             url =
-                                    "https://specifications.openehr.org/releases/ITS-REST/latest/ehr.html#contribution-contribution-post"))
-    ResponseEntity<Contribution> createContribution(
+                                    "https://specifications.openehr.org/releases/ITS-REST/latest/ehr.html#contribution-contribution-post"),
+            responses = {
+                @ApiResponse(
+                        responseCode = "201",
+                        description =
+                                "Created, is returned when the CONTRIBUTION has been successfully created. The CONTRIBUTION is returned in the body when the <code>Prefer</code> header value is <code>return=representation</code>, only its identifier <code>{\"uid\": \"<contribution_uid>\"}</code> when it is <code>return=identifier</code>.",
+                        content = {
+                            @Content(
+                                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema = @Schema(oneOf = {Contribution.class, IdentifierResponse.class})),
+                            @Content(
+                                    mediaType = MediaType.APPLICATION_XML_VALUE,
+                                    schema = @Schema(oneOf = {Contribution.class, IdentifierResponse.class}))
+                        },
+                        headers =
+                                @Header(
+                                        name = BaseController.PREFERENCE_APPLIED,
+                                        description = PreferDocumentation.PREFERENCE_APPLIED_BODY,
+                                        schema = @Schema(type = "string"))),
+                @ApiResponse(
+                        responseCode = "204",
+                        description = PreferDocumentation.NO_CONTENT_MINIMAL,
+                        content = @Content(schema = @Schema(hidden = true)),
+                        headers =
+                                @Header(
+                                        name = BaseController.PREFERENCE_APPLIED,
+                                        description = PreferDocumentation.PREFERENCE_APPLIED_MINIMAL,
+                                        schema = @Schema(type = "string")))
+            })
+    ResponseEntity<?> createContribution(
             String openehrVersion,
             String openehrAuditDetails,
             String contentType,
