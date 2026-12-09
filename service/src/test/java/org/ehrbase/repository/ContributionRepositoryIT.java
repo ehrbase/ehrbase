@@ -87,9 +87,10 @@ class ContributionRepositoryIT {
     void rejectsABrokenRuleAndRollsTheCommitBack(String lifecycleState, String systemId) {
         CommitAuditHeaders sent = new CommitAuditHeaders(lifecycleState, null, null, systemId, null, null, null, null);
 
-        assertThatThrownBy(() -> ScopedValue.where(CommitAuditHeaders.SENT, sent)
-                        .run(() -> ehrRepository.commit(ehrId, ehrStatus(), null, null)))
-                .isInstanceOf(InvalidApiParameterException.class);
+        ScopedValue.Carrier withSent = ScopedValue.where(CommitAuditHeaders.SENT, sent);
+        Runnable commit = () -> ehrRepository.commit(ehrId, ehrStatus(), null, null);
+
+        assertThatThrownBy(() -> withSent.run(commit)).isInstanceOf(InvalidApiParameterException.class);
         assertThat(ehrRepository.hasEhr(ehrId)).isFalse();
     }
 

@@ -172,7 +172,8 @@ class OpenehrEhrControllerTest {
     void createEhrWithIdInvalidUUID() {
 
         OpenehrEhrController controller = controller();
-        assertThatThrownBy(() -> controller.createEhrWithId(new HttpHeaders(), null, "invalid", null))
+        HttpHeaders headers = new HttpHeaders();
+        assertThatThrownBy(() -> controller.createEhrWithId(headers, null, "invalid", null))
                 .isInstanceOf(InvalidApiParameterException.class)
                 .hasMessage("EHR ID format not a UUID");
     }

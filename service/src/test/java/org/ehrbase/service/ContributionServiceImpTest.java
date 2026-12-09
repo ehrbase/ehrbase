@@ -81,12 +81,11 @@ class ContributionServiceImpTest {
     void checkSystemIdsRejectsAnotherSystemIdInTheAuditOrAnyVersion() {
         ContributionServiceImp service = serviceWithSystemId("local.ehrbase.org", true);
 
-        assertThrows(
-                InvalidApiParameterException.class,
-                () -> service.checkSystemIds(contribution(audit("other.system"), audit("local.ehrbase.org"))));
-        assertThrows(
-                InvalidApiParameterException.class,
-                () -> service.checkSystemIds(contribution(audit("local.ehrbase.org"), audit("other.system"))));
+        ContributionCreateDto inTheAudit = contribution(audit("other.system"), audit("local.ehrbase.org"));
+        ContributionCreateDto inAVersion = contribution(audit("local.ehrbase.org"), audit("other.system"));
+
+        assertThrows(InvalidApiParameterException.class, () -> service.checkSystemIds(inTheAudit));
+        assertThrows(InvalidApiParameterException.class, () -> service.checkSystemIds(inAVersion));
     }
 
     @Test

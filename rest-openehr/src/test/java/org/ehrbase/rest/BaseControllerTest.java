@@ -23,7 +23,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.Charset;
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.ehrbase.api.audit.CommitAuditHeaders;
 import org.ehrbase.api.exception.InvalidApiParameterException;
 import org.ehrbase.api.exception.ValidationException;
@@ -108,11 +107,8 @@ class BaseControllerTest {
     void commitAuditRejectsMalformedHeadersBeforeTheCommit() {
         HttpHeaders headers = new HttpHeaders();
         headers.add("openEHR-VERSION.lifecycle_state", "complete");
-        AtomicBoolean committed = new AtomicBoolean();
 
-        assertThatThrownBy(() -> BaseController.commitAudit(headers).run(() -> committed.set(true)))
-                .isInstanceOf(InvalidApiParameterException.class);
-        assertThat(committed).isFalse();
+        assertThatThrownBy(() -> BaseController.commitAudit(headers)).isInstanceOf(InvalidApiParameterException.class);
     }
 
     @Test
