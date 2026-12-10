@@ -39,6 +39,9 @@ import org.springframework.http.ResponseEntity;
 @SuppressWarnings({"unused", "java:S107"})
 public interface DirectoryApiSpecification {
 
+    // The body depends on the Prefer header: none (return=minimal), an IdentifierResponse (return=identifier)
+    // or the resource itself (return=representation), so the return type cannot be narrower than ResponseEntity<?>.
+    @SuppressWarnings("java:S1452")
     @Operation(
             summary = "Create directory",
             externalDocs =
@@ -84,6 +87,9 @@ public interface DirectoryApiSpecification {
             String prefer,
             Folder folder);
 
+    // The body depends on the Prefer header: none (return=minimal), an IdentifierResponse (return=identifier)
+    // or the resource itself (return=representation), so the return type cannot be narrower than ResponseEntity<?>.
+    @SuppressWarnings("java:S1452")
     @Operation(
             summary = "Update directory",
             externalDocs =

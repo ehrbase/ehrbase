@@ -35,6 +35,9 @@ import org.springframework.http.ResponseEntity;
 @SuppressWarnings("java:S107")
 public interface ContributionApiSpecification {
 
+    // The body depends on the Prefer header: none (return=minimal), an IdentifierResponse (return=identifier)
+    // or the resource itself (return=representation), so the return type cannot be narrower than ResponseEntity<?>.
+    @SuppressWarnings("java:S1452")
     @Operation(
             summary = "Create contribution",
             externalDocs =
