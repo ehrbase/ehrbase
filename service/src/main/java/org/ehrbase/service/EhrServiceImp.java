@@ -23,11 +23,14 @@ import com.nedap.archie.rm.archetyped.Archetyped;
 import com.nedap.archie.rm.changecontrol.OriginalVersion;
 import com.nedap.archie.rm.datavalues.DvText;
 import com.nedap.archie.rm.datavalues.quantity.datetime.DvDateTime;
+import com.nedap.archie.rm.ehr.Ehr;
 import com.nedap.archie.rm.ehr.EhrStatus;
 import com.nedap.archie.rm.ehr.VersionedEhrStatus;
 import com.nedap.archie.rm.generic.PartySelf;
 import com.nedap.archie.rm.generic.RevisionHistory;
 import com.nedap.archie.rm.support.identification.ArchetypeID;
+import com.nedap.archie.rm.support.identification.HierObjectId;
+import com.nedap.archie.rm.support.identification.ObjectRef;
 import com.nedap.archie.rm.support.identification.ObjectVersionId;
 import com.nedap.archie.rm.support.identification.PartyRef;
 import java.time.OffsetDateTime;
@@ -210,6 +213,20 @@ public class EhrServiceImp implements EhrService {
         }
 
         return latestVersion.orElseThrow();
+    }
+
+    @Override
+    public Ehr getEhr(UUID ehrId) {
+        EhrStatus ehrStatus = getEhrStatus(ehrId);
+        return new Ehr(
+                new HierObjectId(systemService.getSystemId()),
+                new HierObjectId(ehrId.toString()),
+                getCreationTime(ehrId),
+                null,
+                new ObjectRef<>(ehrStatus.getUid(), "local", RmConstants.EHR_STATUS),
+                null,
+                null,
+                null);
     }
 
     public DvDateTime getCreationTime(UUID ehrId) {

@@ -7,6 +7,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [unreleased]
  ### Added
+- Support of the openEHR REST API 1.1.0 `Prefer` header option `return=identifier` and the `Preference-Applied` header [CDR-2601]
  ### Changed 
  ### Fixed 
 

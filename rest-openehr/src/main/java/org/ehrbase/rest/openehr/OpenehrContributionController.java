@@ -22,9 +22,6 @@ import static org.ehrbase.api.rest.HttpRestContext.EHR_ID;
 import static org.springframework.web.util.UriComponentsBuilder.fromPath;
 
 import com.nedap.archie.rm.changecontrol.Contribution;
-import java.net.URI;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.ehrbase.api.exception.NotAcceptableException;
@@ -68,7 +65,7 @@ public class OpenehrContributionController extends BaseController implements Con
     @ResponseStatus(
             value = HttpStatus.CREATED) // overwrites default 200, fixes the wrong listing of 200 in swagger-ui (EHR-56)
     @Override
-    public ResponseEntity<Contribution> createContribution(
+    public ResponseEntity<?> createContribution(
             @RequestHeader(value = "openEHR-VERSION", required = false) String openehrVersion,
             @RequestHeader(value = "openEHR-AUDIT_DETAILS", required = false) String openehrAuditDetails,
             @RequestHeader(value = CONTENT_TYPE) String contentType,
@@ -83,28 +80,20 @@ public class OpenehrContributionController extends BaseController implements Con
         }
 
         UUID ehrId = getEhrUuid(ehrIdString);
+        MediaType responseType = resolveWriteContentType(prefer, accept);
 
         UUID contributionId = contributionService.commitContribution(ehrId, contribution);
 
-        URI uri = createLocationUri(EHR, ehrId.toString(), CONTRIBUTION, contributionId.toString());
-
-        List<String> headerList = Arrays.asList(
-                LOCATION,
-                ETAG); // whatever is required by REST spec - CONTENT_TYPE only needed for 201, so handled separately
-
-        boolean doReturnRepresentation = RETURN_REPRESENTATION.equals(prefer);
-
-        ResponseEntity<Contribution> respData = buildContributionResponseData(
-                contributionId,
-                ehrId,
-                accept,
-                uri,
-                headerList,
-                doReturnRepresentation,
-                doReturnRepresentation ? 201 : 204);
-
         createRestContext(ehrId, contributionId);
-        return respData;
+
+        return preferResponse(
+                prefer,
+                contributionHeaders(ehrId, contributionId),
+                HttpStatus.CREATED,
+                HttpStatus.NO_CONTENT,
+                contributionId.toString(),
+                () -> responseType,
+                () -> contributionService.getContribution(ehrId, contributionId));
     }
 
     @GetMapping(value = "/{ehr_id}/contribution/{contribution_uid}")
@@ -119,71 +108,23 @@ public class OpenehrContributionController extends BaseController implements Con
         UUID ehrId = getEhrUuid(ehrIdString);
         UUID contributionUid = getContributionVersionedObjectUidString(contributionUidString);
 
-        URI uri = createLocationUri(EHR, ehrId.toString(), CONTRIBUTION, contributionUid.toString());
+        HttpHeaders headers = contributionHeaders(ehrId, contributionUid);
+        // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
+        headers.setLastModified(123124442);
+        headers.setContentType(resolveContentType(accept));
 
-        List<String> headerList = Arrays.asList(
-                LOCATION, ETAG, LAST_MODIFIED); // whatever is required by REST spec - CONTENT_TYPE handled separately
-
-        // building full / representation response
-        ResponseEntity<Contribution> respData =
-                buildContributionResponseData(contributionUid, ehrId, accept, uri, headerList, true, 200);
+        Contribution contribution = contributionService.getContribution(ehrId, contributionUid);
 
         createRestContext(ehrId, contributionUid);
 
-        // returns 200 with body
-        return respData;
+        return ResponseEntity.ok().headers(headers).body(contribution);
     }
 
-    private ResponseEntity<Contribution> buildContributionResponseData(
-            UUID contributionId,
-            UUID ehrId,
-            String accept,
-            URI uri,
-            List<String> headerList,
-            boolean includeResponseData,
-            final int httpStatus) {
-
-        // do minimal scope steps
-        // create and supplement headers with data depending on which headers are requested
-        HttpHeaders respHeaders = new HttpHeaders();
-        for (String header : headerList) {
-            switch (header) {
-                case LOCATION:
-                    respHeaders.setLocation(uri);
-                    break;
-                case ETAG:
-                    respHeaders.setETag("\"" + contributionId + "\"");
-                    break;
-                case LAST_MODIFIED:
-                    // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for
-                    // now
-                    respHeaders.setLastModified(123124442);
-                    break;
-                default:
-                // Ignore header
-            }
-        }
-
-        // create either CompositionResponseData or null (means no body, only headers incl. link to resource), via
-        // lambda request
-        // if response data objects was created as "representation" do all task from wider scope, too
-
-        final Contribution responseData;
-        if (includeResponseData) {
-            final MediaType mediaType = resolveContentType(accept);
-            respHeaders.setContentType(mediaType);
-
-            // when this "if" is true the following casting can be executed and data manipulated by reference (handled
-            // by temporary variable)
-
-            // retrieve contribution
-            responseData = contributionService.getContribution(ehrId, contributionId);
-        } else {
-            // else continue with returning but without additional data from above, e.g. body
-            responseData = null;
-        }
-
-        return ResponseEntity.status(httpStatus).headers(respHeaders).body(responseData);
+    private HttpHeaders contributionHeaders(UUID ehrId, UUID contributionId) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setLocation(createLocationUri(EHR, ehrId.toString(), CONTRIBUTION, contributionId.toString()));
+        headers.setETag("\"" + contributionId + "\"");
+        return headers;
     }
 
     private void createRestContext(UUID ehrId, UUID contributionId) {

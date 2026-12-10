@@ -22,11 +22,14 @@ import com.nedap.archie.rm.ehr.EhrStatus;
 import io.swagger.v3.oas.annotations.ExternalDocumentation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.ehrbase.rest.BaseController;
+import org.ehrbase.rest.openehr.format.IdentifierResponse;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
@@ -36,6 +39,9 @@ public interface EhrApiSpecification {
 
     // @format:off
 
+    // The body depends on the Prefer header: none (return=minimal), an IdentifierResponse (return=identifier)
+    // or the resource itself (return=representation), so the return type cannot be narrower than ResponseEntity<?>.
+    @SuppressWarnings("java:S1452")
     @Operation(
             summary = "Create EHR",
             requestBody = @RequestBody(
@@ -47,12 +53,16 @@ public interface EhrApiSpecification {
             responses = {
                     @ApiResponse(
                             responseCode = "201",
-                            description = "Created, is returned when the EHR has been successfully created. The new EHR resource is returned in the body when the request's <code>Prefer</code>  header value is <code>return=representation</code> , otherwise only headers are returned.",
+                            description = "Created, is returned when the EHR has been successfully created. The new EHR resource is returned in the body when the request's <code>Prefer</code> header value is <code>return=representation</code>, only its identifier <code>{\"uid\": \"<ehr_id>\"}</code> when it is <code>return=identifier</code>, otherwise (<code>return=minimal</code> or no <code>Prefer</code> header) only headers are returned.",
                             content = {
                                     @Content(
                                             mediaType = MediaType.APPLICATION_JSON_VALUE,
-                                            schema = @Schema(implementation = Ehr.class))
-                            }),
+                                            schema = @Schema(oneOf = {Ehr.class, IdentifierResponse.class}))
+                            },
+                            headers = @Header(
+                                    name = BaseController.PREFERENCE_APPLIED,
+                                    description = PreferDocumentation.PREFERENCE_APPLIED_ANY,
+                                    schema = @Schema(type = "string"))),
                     @ApiResponse(
                             responseCode = "400",
                             description = "Bad Request, is returned when the request URL or body (if provided) could not be parsed or has invalid content.",
@@ -65,12 +75,15 @@ public interface EhrApiSpecification {
             externalDocs = @ExternalDocumentation(
                     url = "https://specifications.openehr.org/releases/ITS-REST/latest/ehr.html#tag/EHR/operation/ehr_create"
             ))
-    ResponseEntity<Ehr> createEhr(
+    ResponseEntity<?> createEhr(
             String openehrVersion,
             String openehrAuditDetails,
             String prefer,
             @Parameter(hidden = true, allowEmptyValue = true) EhrStatus ehrStatusDto);
 
+    // The body depends on the Prefer header: none (return=minimal), an IdentifierResponse (return=identifier)
+    // or the resource itself (return=representation), so the return type cannot be narrower than ResponseEntity<?>.
+    @SuppressWarnings("java:S1452")
     @Operation(
             summary = "Create EHR with id",
             requestBody =
@@ -83,12 +96,16 @@ public interface EhrApiSpecification {
             responses = {
                     @ApiResponse(
                             responseCode = "201",
-                            description = "Created, is returned when the EHR has been successfully created. The new EHR resource is returned in the body when the request's <code>Prefer</code> header value is <code>return=representation</code> , otherwise only headers are returned.",
+                            description = "Created, is returned when the EHR has been successfully created. The new EHR resource is returned in the body when the request's <code>Prefer</code> header value is <code>return=representation</code>, only its identifier <code>{\"uid\": \"<ehr_id>\"}</code> when it is <code>return=identifier</code>, otherwise (<code>return=minimal</code> or no <code>Prefer</code> header) only headers are returned.",
                             content = {
                                     @Content(
                                             mediaType = MediaType.APPLICATION_JSON_VALUE,
-                                            schema = @Schema(implementation = Ehr.class))
-                            }),
+                                            schema = @Schema(oneOf = {Ehr.class, IdentifierResponse.class}))
+                            },
+                            headers = @Header(
+                                    name = BaseController.PREFERENCE_APPLIED,
+                                    description = PreferDocumentation.PREFERENCE_APPLIED_ANY,
+                                    schema = @Schema(type = "string"))),
                     @ApiResponse(
                             responseCode = "400",
                             description = "Bad Request, is returned when the request URL or body (if provided) could not be parsed or has invalid content.",
@@ -101,7 +118,7 @@ public interface EhrApiSpecification {
             externalDocs = @ExternalDocumentation(
                     url = "https://specifications.openehr.org/releases/ITS-REST/1.0.3/ehr.html#tag/EHR/operation/ehr_get_by_id"
             ))
-    ResponseEntity<Ehr> createEhrWithId(
+    ResponseEntity<?> createEhrWithId(
             String openehrVersion,
             String openehrAuditDetails,
             String prefer,

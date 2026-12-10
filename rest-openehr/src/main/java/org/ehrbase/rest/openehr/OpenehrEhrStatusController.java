@@ -26,7 +26,6 @@ import com.nedap.archie.rm.datavalues.quantity.datetime.DvDateTime;
 import com.nedap.archie.rm.ehr.EhrStatus;
 import com.nedap.archie.rm.support.identification.ObjectVersionId;
 import com.nedap.archie.rm.support.identification.UIDBasedId;
-import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -43,6 +42,7 @@ import org.ehrbase.api.util.LocatableUtils;
 import org.ehrbase.rest.BaseController;
 import org.ehrbase.rest.openehr.specification.EhrStatusApiSpecification;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -88,7 +88,9 @@ public class OpenehrEhrStatusController extends BaseController implements EhrSta
         int version = extractVersionFromVersionUid(objectVersionId.getValue()).orElseThrow();
 
         OriginalVersion<EhrStatus> originalVersion = ehrStatusVersion(ehrId, ehrStatusId, version);
-        return responseBuilder(HttpStatus.OK, ehrId, originalVersion).body(originalVersion.getData());
+        return ResponseEntity.ok()
+                .headers(ehrStatusHeaders(ehrId, originalVersion))
+                .body(originalVersion.getData());
     }
 
     @Override
@@ -104,14 +106,16 @@ public class OpenehrEhrStatusController extends BaseController implements EhrSta
                         () -> new InvalidApiParameterException("VERSION UID parameter does not contain a version"));
 
         OriginalVersion<EhrStatus> originalVersion = ehrStatusVersion(ehrId, ehrStatusId, version);
-        return responseBuilder(HttpStatus.OK, ehrId, originalVersion).body(originalVersion.getData());
+        return ResponseEntity.ok()
+                .headers(ehrStatusHeaders(ehrId, originalVersion))
+                .body(originalVersion.getData());
     }
 
     @Override
     @PutMapping(
             consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_XML_VALUE},
             produces = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_XML_VALUE})
-    public ResponseEntity<EhrStatus> updateEhrStatus(
+    public ResponseEntity<?> updateEhrStatus(
             @PathVariable("ehr_id") UUID ehrId,
             @RequestHeader(name = IF_MATCH) String versionUid,
             @RequestHeader(name = PREFER, required = false) String prefer,
@@ -131,26 +135,26 @@ public class OpenehrEhrStatusController extends BaseController implements EhrSta
         // load status
         OriginalVersion<EhrStatus> originalVersion = ehrStatusVersion(ehrId, ehrStatusId, version);
 
-        // return either representation body or only the created response
-        if (RETURN_REPRESENTATION.equals(prefer)) {
-            return responseBuilder(HttpStatus.OK, ehrId, originalVersion).body(originalVersion.getData());
-        } else {
-            return responseBuilder(HttpStatus.NO_CONTENT, ehrId, originalVersion)
-                    .build();
-        }
+        return preferResponse(
+                prefer,
+                ehrStatusHeaders(ehrId, originalVersion),
+                HttpStatus.OK,
+                HttpStatus.NO_CONTENT,
+                originalVersion.getUid().getValue(),
+                originalVersion::getData);
     }
 
-    private ResponseEntity.BodyBuilder responseBuilder(
-            HttpStatus status, UUID ehrId, OriginalVersion<EhrStatus> originalVersion) {
+    private HttpHeaders ehrStatusHeaders(UUID ehrId, OriginalVersion<EhrStatus> originalVersion) {
 
         createRestContext(ehrId, originalVersion.getUid());
 
         ObjectVersionId versionId = originalVersion.getUid();
-        URI uri = createLocationUri(EHR, ehrId.toString(), EHR_STATUS, versionId.getValue());
-        return ResponseEntity.status(status)
-                .location(uri)
-                .eTag("\"" + versionId.getValue() + "\"")
-                .lastModified(lastModifiedValue(originalVersion.getCommitAudit().getTimeCommitted()));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setLocation(createLocationUri(EHR, ehrId.toString(), EHR_STATUS, versionId.getValue()));
+        headers.setETag("\"" + versionId.getValue() + "\"");
+        headers.setLastModified(
+                lastModifiedValue(originalVersion.getCommitAudit().getTimeCommitted()));
+        return headers;
     }
 
     private OriginalVersion<EhrStatus> ehrStatusVersion(UUID ehrId, UUID ehrStatusId, int version) {

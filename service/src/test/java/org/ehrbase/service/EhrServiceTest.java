@@ -33,6 +33,8 @@ import static org.mockito.Mockito.verify;
 import com.nedap.archie.rm.archetyped.Archetyped;
 import com.nedap.archie.rm.changecontrol.OriginalVersion;
 import com.nedap.archie.rm.datavalues.DvText;
+import com.nedap.archie.rm.datavalues.quantity.datetime.DvDateTime;
+import com.nedap.archie.rm.ehr.Ehr;
 import com.nedap.archie.rm.ehr.EhrStatus;
 import com.nedap.archie.rm.generic.PartySelf;
 import com.nedap.archie.rm.support.identification.ArchetypeID;
@@ -40,6 +42,7 @@ import com.nedap.archie.rm.support.identification.HierObjectId;
 import com.nedap.archie.rm.support.identification.ObjectVersionId;
 import com.nedap.archie.rm.support.identification.PartyRef;
 import com.nedap.archie.rm.support.identification.UIDBasedId;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 import org.ehrbase.api.exception.DuplicateSubjectException;
@@ -246,6 +249,39 @@ class EhrServiceTest {
 
         EhrStatus ehrStatus = service.getEhrStatus(ehrId);
         assertThat(ehrStatus).isEqualTo(ehrStatusDto);
+    }
+
+    @Test
+    void getEhr() {
+
+        UUID ehrId = UUID.fromString("ce3a8b60-cfba-4081-8583-8113d12a6118");
+        ObjectVersionId statusId = new ObjectVersionId("0ce5e8c6-2fd1-4b5a-a5f7-14e9b4b1e3a0::test-ehr-service::1");
+        OffsetDateTime created = OffsetDateTime.parse("2026-12-08T10:15:30+01:00");
+
+        EhrService service = service();
+        doReturn(ehrStatus(statusId, null)).when(service).getEhrStatus(ehrId);
+        doReturn(created).when(ehrRepository).findEhrCreationTime(ehrId);
+
+        Ehr ehr = service.getEhr(ehrId);
+
+        assertThat(ehr.getSystemId().getValue()).isEqualTo("test-ehr-service");
+        assertThat(ehr.getEhrId().getValue()).isEqualTo(ehrId.toString());
+        assertThat(ehr.getTimeCreated()).isEqualTo(new DvDateTime(created));
+        assertThat(ehr.getEhrStatus().getId()).isSameAs(statusId);
+        assertThat(ehr.getEhrStatus().getNamespace()).isEqualTo("local");
+        assertThat(ehr.getEhrStatus().getType()).isEqualTo(RmConstants.EHR_STATUS);
+        assertThat(ehr.getEhrAccess()).isNull();
+    }
+
+    @Test
+    void getEhrNotFound() {
+
+        UUID ehrId = UUID.fromString("ce3a8b60-cfba-4081-8583-8113d12a6118");
+        EhrService service = service();
+        doReturn(false).when(ehrRepository).hasEhr(ehrId);
+        doReturn(Optional.empty()).when(ehrRepository).findHead(ehrId);
+
+        assertThatThrownBy(() -> service.getEhr(ehrId)).isInstanceOf(ObjectNotFoundException.class);
     }
 
     @Test

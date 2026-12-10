@@ -19,6 +19,7 @@ package org.ehrbase.api.service;
 
 import com.nedap.archie.rm.changecontrol.OriginalVersion;
 import com.nedap.archie.rm.datavalues.quantity.datetime.DvDateTime;
+import com.nedap.archie.rm.ehr.Ehr;
 import com.nedap.archie.rm.ehr.EhrStatus;
 import com.nedap.archie.rm.ehr.VersionedEhrStatus;
 import com.nedap.archie.rm.generic.RevisionHistory;
@@ -103,6 +104,16 @@ public interface EhrService {
      * @throws ObjectNotFoundException if no EHR is found
      */
     ObjectVersionId getEhrStatusVersionByTimestamp(UUID ehrUid, OffsetDateTime timestamp);
+
+    /**
+     * Gets the EHR as the openEHR REST API returns it: system id, EHR id, creation time and a reference to the latest
+     * EHR_STATUS. EHR_ACCESS is not supported, so its reference stays empty.
+     *
+     * @param ehrId ID of the EHR
+     * @return the EHR
+     * @throws ObjectNotFoundException if no EHR is found
+     */
+    Ehr getEhr(UUID ehrId);
 
     /**
      * Provides the creation time of the given EHR id.
