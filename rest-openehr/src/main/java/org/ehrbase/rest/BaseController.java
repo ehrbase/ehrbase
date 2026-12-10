@@ -136,7 +136,7 @@ public abstract class BaseController {
             return UTF_8.newDecoder()
                     .decode(ByteBuffer.wrap(value.getBytes(ISO_8859_1)))
                     .toString();
-        } catch (CharacterCodingException e) {
+        } catch (CharacterCodingException _) {
             return value;
         }
     }
