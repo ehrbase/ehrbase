@@ -95,6 +95,9 @@ public interface EhrStatusApiSpecification {
                                     "https://specifications.openehr.org/releases/ITS-REST/latest/ehr.html#ehr_status-ehr_status-get-1"))
     ResponseEntity<EhrStatus> getEhrStatusByVersionId(UUID ehrId, String versionUid);
 
+    // The body depends on the Prefer header: none (return=minimal), an IdentifierResponse (return=identifier)
+    // or the resource itself (return=representation), so the return type cannot be narrower than ResponseEntity<?>.
+    @SuppressWarnings("java:S1452")
     @Operation(
             summary = "Update EHR_STATUS",
             requestBody =

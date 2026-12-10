@@ -39,6 +39,9 @@ public interface EhrApiSpecification {
 
     // @format:off
 
+    // The body depends on the Prefer header: none (return=minimal), an IdentifierResponse (return=identifier)
+    // or the resource itself (return=representation), so the return type cannot be narrower than ResponseEntity<?>.
+    @SuppressWarnings("java:S1452")
     @Operation(
             summary = "Create EHR",
             requestBody = @RequestBody(
@@ -78,6 +81,9 @@ public interface EhrApiSpecification {
             String prefer,
             @Parameter(hidden = true, allowEmptyValue = true) EhrStatus ehrStatusDto);
 
+    // The body depends on the Prefer header: none (return=minimal), an IdentifierResponse (return=identifier)
+    // or the resource itself (return=representation), so the return type cannot be narrower than ResponseEntity<?>.
+    @SuppressWarnings("java:S1452")
     @Operation(
             summary = "Create EHR with id",
             requestBody =
