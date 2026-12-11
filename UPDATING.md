@@ -2,7 +2,7 @@
 
 This file documents any backwards-incompatible changes in EHRBase and assists users migrating to a new version.
 
-## EHRbase 2.40.0
+## EHRbase 2.41.0
 
 ### Audit `system_id` validation
 
