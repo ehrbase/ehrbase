@@ -17,13 +17,20 @@
  */
 package org.ehrbase.rest;
 
+import static java.nio.charset.StandardCharsets.ISO_8859_1;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.charset.Charset;
+import org.ehrbase.api.audit.CommitAuditHeaders;
+import org.ehrbase.api.exception.InvalidApiParameterException;
 import org.ehrbase.api.exception.ValidationException;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.springframework.http.HttpHeaders;
 
 class BaseControllerTest {
 
@@ -82,6 +89,58 @@ class BaseControllerTest {
         """)
     void parseIfMatchHeaderValueRejectsMalformedVersionUid(String ifMatch) {
         assertRejected(ifMatch, BaseController.IF_MATCH_NOT_A_VERSION_UID.formatted(ifMatch));
+    }
+
+    @Test
+    void commitAuditBindsTheParsedHeadersOnlyForTheCommit() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("openehr-audit-details", "description.value=\"Sent by the test\"");
+
+        String description = BaseController.commitAudit(headers)
+                .call(() -> CommitAuditHeaders.SENT.get().description());
+
+        assertThat(description).isEqualTo("Sent by the test");
+        assertThat(CommitAuditHeaders.SENT.isBound()).isFalse();
+    }
+
+    @Test
+    void commitAuditRejectsMalformedHeadersBeforeTheCommit() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("openEHR-VERSION.lifecycle_state", "complete");
+
+        assertThatThrownBy(() -> BaseController.commitAudit(headers)).isInstanceOf(InvalidApiParameterException.class);
+    }
+
+    @Test
+    void commitAuditReadsUtf8HeadersWithEscapes() {
+        HttpHeaders headers = new HttpHeaders();
+        String sent = "committer.name=\"Weiß \\\"Jr\\\"\"";
+        headers.add("openehr-audit-details", new String(sent.getBytes(UTF_8), ISO_8859_1));
+
+        String committerName = BaseController.commitAudit(headers)
+                .call(() -> CommitAuditHeaders.SENT.get().committerName());
+
+        assertThat(committerName).isEqualTo("Weiß \"Jr\"");
+    }
+
+    /// The container hands over one char per byte the client sent.
+    /// ISO-8859-1 text that happens to be valid UTF-8 is read as UTF-8 too (last row).
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            UTF-8,      Weiß,         Weiß
+            UTF-8,      Ștefan Țăran, Ștefan Țăran
+            ISO-8859-1, Weiß,         Weiß
+            ISO-8859-1, Ã¼,           ü
+            """)
+    void asUtf8ReadsValidUtf8AndKeepsOtherText(String clientCharset, String sent, String expected) {
+        String received = new String(sent.getBytes(Charset.forName(clientCharset)), ISO_8859_1);
+
+        assertThat(BaseController.asUtf8(received)).isEqualTo(expected);
+    }
+
+    @Test
+    void asUtf8KeepsTextThatWasNotReadFromBytes() {
+        assertThat(BaseController.asUtf8("Ștefan Țăran")).isEqualTo("Ștefan Țăran");
     }
 
     private static void assertRejected(String ifMatch, String expectedMessage) {

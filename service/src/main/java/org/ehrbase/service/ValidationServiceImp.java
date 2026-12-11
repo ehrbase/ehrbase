@@ -96,6 +96,9 @@ public class ValidationServiceImp implements ValidationService {
         if (!validationProperties.validateTemporalPatterns()) {
             logger.warn("Disabling date/time pattern validation. Caution is advised.");
         }
+        if (!validationProperties.validateAuditSystemId()) {
+            logger.warn("Disabling audit system_id validation. Caution is advised.");
+        }
 
         APathQueryCache delegator;
         if (sharedAqlQueryCache) {
