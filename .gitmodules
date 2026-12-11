@@ -1,4 +1,4 @@
 [submodule "openEHR_SDK"]
 	path = openEHR_SDK
 	url = https://github.com/ehrbase/openEHR_SDK.git
-	branch = feature/CDR-2025
+	branch = release/v2.37.0
