@@ -43,6 +43,7 @@ public record CommitAuditHeaders(
     private static final List<Map.Entry<String, String>> HEADERS = List.of(
             Map.entry("openehr-version", ""),
             Map.entry("openehr-audit-details", ""),
+            Map.entry("openEHR-AUDIT_DETAILS", ""),
             Map.entry("openEHR-VERSION.lifecycle_state", "lifecycle_state."),
             Map.entry("openEHR-AUDIT_DETAILS.change_type", "change_type."),
             Map.entry("openEHR-AUDIT_DETAILS.description", "description."),

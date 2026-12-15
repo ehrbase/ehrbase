@@ -43,7 +43,7 @@ import java.lang.annotation.Target;
                 `system_id`, e.g. `change_type.code_string="251", committer.name="Dr. Jane Doe"`. \
                 Inside a value, write a quote as `\\"` and a backslash as `\\\\`. \
                 Values outside ASCII are read as UTF-8, or as ISO-8859-1 when they are not valid UTF-8. \
-                The deprecated REST 1.0.3 headers `openEHR-AUDIT_DETAILS.change_type`, \
+                The deprecated REST 1.0.3 headers `openEHR-AUDIT_DETAILS`, `openEHR-AUDIT_DETAILS.change_type`, \
                 `openEHR-AUDIT_DETAILS.description` and `openEHR-AUDIT_DETAILS.committer` are also accepted; \
                 their keys are relative to the attribute, e.g. `openEHR-AUDIT_DETAILS.committer: name="Dr. Jane Doe"`.""", schema = @Schema(type = "string"))
 public @interface CommitAuditHeaderDocs {}

@@ -142,6 +142,18 @@ class CommitAuditHeadersTest {
                         "PERSON"));
     }
 
+    /// The deprecated underscore spelling `openEHR-AUDIT_DETAILS` with 1.1.0 keys is also accepted and deduplicated.
+    @Test
+    void parsesDeprecatedUnderscoreAuditDetailsHeader() {
+        add("openEHR-AUDIT_DETAILS", "description.value=\"legacy header\", system_id=\"x\"");
+
+        assertThat(parse().description()).isEqualTo("legacy header");
+        assertThat(parse().systemId()).isEqualTo("x");
+
+        add("openehr-audit-details", "system_id=\"y\"");
+        assertThatThrownBy(this::parse).isInstanceOf(InvalidApiParameterException.class);
+    }
+
     private void add(String name, String line) {
         headers.computeIfAbsent(name, n -> new ArrayList<>()).add(line);
     }
