@@ -9,6 +9,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
  ### Added
  ### Changed 
  ### Fixed 
+- Concurrent updates with the same `If-Match` now return `412 Precondition Failed` instead of `500` for the update that loses, fixes [#1672](https://github.com/ehrbase/ehrbase/issues/1672)
 
 ## [2.40.0]
  ### Added
