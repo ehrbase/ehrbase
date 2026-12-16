@@ -82,7 +82,7 @@ class OpenehrCompositionControllerTest {
     void setUp() {
         Mockito.reset(mockCompositionService, spyController);
         doReturn(CONTEXT_PATH).when(spyController).getContextPath();
-        doReturn(composition).when(mockCompositionService).buildComposition(any(), any(), any());
+        doReturn(composition).when(mockCompositionService).buildComposition(any(), eq(CompositionFormat.JSON), any());
         doReturn("test.template").when(mockCompositionService).retrieveTemplateId(any());
     }
 
