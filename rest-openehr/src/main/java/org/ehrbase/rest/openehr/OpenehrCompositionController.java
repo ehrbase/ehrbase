@@ -242,11 +242,15 @@ public class OpenehrCompositionController extends BaseController implements Comp
             // set next deleted version
             int version = LocatableUtils.uidVersion(targetObjId).orElseThrow();
             int nextVersion = version + 1;
-            targetObjId.getVersionTreeId().setValue(String.valueOf(nextVersion));
-            URI uri = createLocationUri(EHR, ehrId.toString(), COMPOSITION, targetObjId.getValue());
+            String deletedVersionUid = new ObjectVersionId(
+                            targetObjId.getObjectId().getValue(),
+                            targetObjId.getCreatingSystemId().getValue(),
+                            String.valueOf(nextVersion))
+                    .getValue();
+            URI uri = createLocationUri(EHR, ehrId.toString(), COMPOSITION, deletedVersionUid);
 
             responseHeaders.setLocation(uri);
-            responseHeaders.setETag("\"" + targetObjId.getValue() + "\"");
+            responseHeaders.setETag("\"" + deletedVersionUid + "\"");
             responseHeaders.setLastModified(ZonedDateTime.of(LocalDateTime.now(), ZoneId.systemDefault())
                     .toInstant()
                     .toEpochMilli());

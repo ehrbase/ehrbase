@@ -17,6 +17,7 @@
  */
 package org.ehrbase.rest.openehr;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.ehrbase.rest.openehr.OpenehrEhrControllerTest.assertSentOnlyDuringTheCommit;
 import static org.ehrbase.rest.openehr.OpenehrEhrControllerTest.auditHeaders;
 import static org.mockito.ArgumentMatchers.any;
@@ -98,6 +99,16 @@ class OpenehrCompositionControllerTest {
         controller.deleteComposition(auditHeaders(), EHR_ID, VERSION_ID);
 
         assertSentOnlyDuringTheCommit(sent);
+    }
+
+    @Test
+    void deleteCompositionReturnsNextVersionInETagAndLocation() {
+        var response = controller.deleteComposition(auditHeaders(), EHR_ID, VERSION_ID);
+
+        String expectedDeletedUid = COMPOSITION_ID + "::test.ehr.controller::2";
+        assertThat(response.getHeaders().getETag()).isEqualTo("\"" + expectedDeletedUid + "\"");
+        assertThat(response.getHeaders().getLocation())
+                .hasToString("https://test.ehrbase.org/ehrbase/ehr/" + EHR_ID + "/composition/" + expectedDeletedUid);
     }
 
     /// Answers the service call with `result` and remembers the bound `CommitAuditHeaders.SENT`.
