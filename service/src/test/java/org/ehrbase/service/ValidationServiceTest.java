@@ -92,7 +92,7 @@ class ValidationServiceTest {
 
     private final TemplateService templateService = mock();
 
-    private final ValidationProperties serverConfig = new ValidationProperties(true, true, true, true);
+    private final ValidationProperties serverConfig = new ValidationProperties(true, true, true, true, true);
 
     private final ObjectProvider<ExternalTerminologyValidation> objectProvider = mock();
 

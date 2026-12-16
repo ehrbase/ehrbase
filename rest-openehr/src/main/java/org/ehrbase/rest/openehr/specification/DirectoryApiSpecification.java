@@ -29,6 +29,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
 import org.ehrbase.rest.BaseController;
 import org.ehrbase.rest.openehr.format.IdentifierResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
@@ -78,14 +79,9 @@ public interface DirectoryApiSpecification {
                 @ApiResponse(responseCode = "400"),
                 @ApiResponse(responseCode = "404")
             })
+    @CommitAuditHeaderDocs
     ResponseEntity<?> createDirectory(
-            UUID ehrId,
-            String openEhrVersion,
-            String openEhrAuditDetails,
-            String contentType,
-            String accept,
-            String prefer,
-            Folder folder);
+            UUID ehrId, HttpHeaders headers, String contentType, String accept, String prefer, Folder folder);
 
     // The body depends on the Prefer header: none (return=minimal), an IdentifierResponse (return=identifier)
     // or the resource itself (return=representation), so the return type cannot be narrower than ResponseEntity<?>.
@@ -127,14 +123,14 @@ public interface DirectoryApiSpecification {
                 @ApiResponse(responseCode = "404"),
                 @ApiResponse(responseCode = "412")
             })
+    @CommitAuditHeaderDocs
     ResponseEntity<?> updateDirectory(
             UUID ehrId,
             ObjectVersionId folderId,
             String contentType,
             String accept,
             String prefer,
-            String openEhrVersion,
-            String openEhrAuditDetails,
+            HttpHeaders headers,
             Folder folder);
 
     @Operation(
@@ -149,8 +145,8 @@ public interface DirectoryApiSpecification {
                 @ApiResponse(responseCode = "404"),
                 @ApiResponse(responseCode = "412")
             })
-    ResponseEntity<Folder> deleteDirectory(
-            UUID ehrId, String openEhrVersion, String openEhrAuditDetails, String accept, ObjectVersionId folderId);
+    @CommitAuditHeaderDocs
+    ResponseEntity<Folder> deleteDirectory(UUID ehrId, HttpHeaders headers, String accept, ObjectVersionId folderId);
 
     @Operation(
             summary = "Get folder in directory version",

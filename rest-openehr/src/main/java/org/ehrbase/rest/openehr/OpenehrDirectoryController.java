@@ -71,8 +71,7 @@ public class OpenehrDirectoryController extends BaseController implements Direct
     @PostMapping(path = "/{ehr_id}/directory")
     public ResponseEntity<?> createDirectory(
             @PathVariable(name = "ehr_id") UUID ehrId,
-            @RequestHeader(name = OPENEHR_VERSION, required = false) String openEhrVersion,
-            @RequestHeader(name = OPENEHR_AUDIT_DETAILS, required = false) String openEhrAuditDetails,
+            @RequestHeader HttpHeaders headers,
             @RequestHeader(name = HttpHeaders.CONTENT_TYPE) String contentType,
             @RequestHeader(name = HttpHeaders.ACCEPT, defaultValue = MediaType.APPLICATION_JSON_VALUE) String accept,
             @RequestHeader(name = PREFER, required = false) String prefer,
@@ -80,7 +79,7 @@ public class OpenehrDirectoryController extends BaseController implements Direct
 
         MediaType responseType = resolveWriteContentType(prefer, accept);
 
-        var createdFolder = directoryService.create(ehrId, folder);
+        var createdFolder = commitAudit(headers).call(() -> directoryService.create(ehrId, folder));
 
         return writeResponse(prefer, responseType, createdFolder, ehrId, HttpStatus.CREATED);
     }
@@ -96,15 +95,14 @@ public class OpenehrDirectoryController extends BaseController implements Direct
             @RequestHeader(name = HttpHeaders.CONTENT_TYPE) String contentType,
             @RequestHeader(name = HttpHeaders.ACCEPT, defaultValue = MediaType.APPLICATION_JSON_VALUE) String accept,
             @RequestHeader(name = PREFER, required = false) String prefer,
-            @RequestHeader(name = OPENEHR_VERSION, required = false) String openEhrVersion,
-            @RequestHeader(name = OPENEHR_AUDIT_DETAILS, required = false) String openEhrAuditDetails,
+            @RequestHeader HttpHeaders headers,
             @RequestBody Folder folder) {
 
         folderId.setValue(parseIfMatchHeaderValue(folderId.getValue()));
         MediaType responseType = resolveWriteContentType(prefer, accept);
 
         // Update folder and get new version
-        Folder updatedFolder = directoryService.update(ehrId, folder, folderId);
+        Folder updatedFolder = commitAudit(headers).call(() -> directoryService.update(ehrId, folder, folderId));
 
         return writeResponse(prefer, responseType, updatedFolder, ehrId, HttpStatus.OK);
     }
@@ -116,14 +114,13 @@ public class OpenehrDirectoryController extends BaseController implements Direct
     @DeleteMapping(path = "/{ehr_id}/directory")
     public ResponseEntity<Folder> deleteDirectory(
             @PathVariable(name = "ehr_id") UUID ehrId,
-            @RequestHeader(name = OPENEHR_VERSION, required = false) String openEhrVersion,
-            @RequestHeader(name = OPENEHR_AUDIT_DETAILS, required = false) String openEhrAuditDetails,
+            @RequestHeader HttpHeaders headers,
             @RequestHeader(name = HttpHeaders.ACCEPT, defaultValue = MediaType.APPLICATION_JSON_VALUE) String accept,
             @RequestHeader(name = HttpHeaders.IF_MATCH) ObjectVersionId folderId) {
 
         folderId.setValue(parseIfMatchHeaderValue(folderId.getValue()));
 
-        directoryService.delete(ehrId, folderId);
+        commitAudit(headers).run(() -> directoryService.delete(ehrId, folderId));
 
         createRestContext(ehrId, folderId.toString());
 

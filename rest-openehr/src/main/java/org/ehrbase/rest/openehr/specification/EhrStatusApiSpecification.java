@@ -30,6 +30,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
 import org.ehrbase.rest.BaseController;
 import org.ehrbase.rest.openehr.format.IdentifierResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
@@ -152,5 +153,7 @@ public interface EhrStatusApiSpecification {
                     @ExternalDocumentation(
                             url =
                                     "https://specifications.openehr.org/releases/ITS-REST/latest/ehr.html#ehr_status-ehr_status-put"))
-    ResponseEntity<?> updateEhrStatus(UUID ehrId, String versionUid, String prefer, EhrStatus ehrStatus);
+    @CommitAuditHeaderDocs
+    ResponseEntity<?> updateEhrStatus(
+            UUID ehrId, String versionUid, String prefer, HttpHeaders headers, EhrStatus ehrStatus);
 }

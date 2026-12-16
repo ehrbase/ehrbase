@@ -82,6 +82,7 @@ public class OpenehrContributionController extends BaseController implements Con
         UUID ehrId = getEhrUuid(ehrIdString);
         MediaType responseType = resolveWriteContentType(prefer, accept);
 
+        contributionService.checkSystemIds(contribution);
         UUID contributionId = contributionService.commitContribution(ehrId, contribution);
 
         createRestContext(ehrId, contributionId);

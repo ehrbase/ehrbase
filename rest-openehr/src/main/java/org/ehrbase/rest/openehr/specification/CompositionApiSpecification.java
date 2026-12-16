@@ -29,6 +29,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.ehrbase.rest.BaseController;
 import org.ehrbase.rest.openehr.format.IdentifierResponse;
 import org.ehrbase.rest.openehr.format.OpenEHRMediaType;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
@@ -76,9 +77,9 @@ public interface CompositionApiSpecification {
                                         description = PreferDocumentation.PREFERENCE_APPLIED_MINIMAL,
                                         schema = @Schema(type = "string")))
             })
+    @CommitAuditHeaderDocs
     ResponseEntity createComposition(
-            String openehrVersion,
-            String openehrAuditDetails,
+            HttpHeaders headers,
             String contentType,
             String accept,
             String prefer,
@@ -133,9 +134,9 @@ public interface CompositionApiSpecification {
                                         description = PreferDocumentation.PREFERENCE_APPLIED_MINIMAL,
                                         schema = @Schema(type = "string")))
             })
+    @CommitAuditHeaderDocs
     ResponseEntity updateComposition(
-            String openehrVersion,
-            String openehrAuditDetails,
+            HttpHeaders headers,
             String contentType,
             String accept,
             String prefer,
@@ -158,8 +159,8 @@ public interface CompositionApiSpecification {
                     @ExternalDocumentation(
                             url =
                                     "https://specifications.openehr.org/releases/ITS-REST/latest/ehr.html#composition-composition-delete"))
-    ResponseEntity deleteComposition(
-            String openehrVersion, String openehrAuditDetails, String ehrIdString, String precedingVersionUid);
+    @CommitAuditHeaderDocs
+    ResponseEntity deleteComposition(HttpHeaders headers, String ehrIdString, String precedingVersionUid);
 
     @Operation(
             summary = "Get composition at time",

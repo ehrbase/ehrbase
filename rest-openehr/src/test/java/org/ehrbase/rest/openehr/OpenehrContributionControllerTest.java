@@ -21,6 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -29,6 +31,7 @@ import static org.mockito.Mockito.verify;
 import com.nedap.archie.rm.changecontrol.Contribution;
 import com.nedap.archie.rm.support.identification.HierObjectId;
 import java.util.UUID;
+import org.ehrbase.api.exception.InvalidApiParameterException;
 import org.ehrbase.api.exception.NotAcceptableException;
 import org.ehrbase.api.rest.HttpRestContext;
 import org.ehrbase.api.service.ContributionService;
@@ -43,11 +46,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.context.request.RequestContextHolder;
 
 class OpenehrContributionControllerTest {
 
@@ -75,6 +80,7 @@ class OpenehrContributionControllerTest {
     @AfterEach
     void tearDown() {
         HttpRestContext.clear();
+        RequestContextHolder.resetRequestAttributes();
     }
 
     private ResponseEntity<?> create(String accept, String prefer) {
@@ -147,5 +153,27 @@ class OpenehrContributionControllerTest {
                 .hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/contribution/" + CONTRIBUTION_ID);
         assertThat(headers.getETag()).isEqualTo("\"" + CONTRIBUTION_ID + "\"");
         assertThat(headers.getFirst(BaseController.PREFERENCE_APPLIED)).isEqualTo(preferenceApplied);
+    }
+
+    @Test
+    void createContributionChecksTheSystemIdsBeforeTheCommit() {
+
+        create(MediaType.APPLICATION_JSON_VALUE, null);
+
+        InOrder order = inOrder(mockContributionService);
+        order.verify(mockContributionService).checkSystemIds(input);
+        order.verify(mockContributionService).commitContribution(EHR_ID, input);
+    }
+
+    @Test
+    void createContributionCommitsNothingWhenASystemIdDiffers() {
+
+        doThrow(new InvalidApiParameterException("system_id differs"))
+                .when(mockContributionService)
+                .checkSystemIds(any());
+
+        assertThatThrownBy(() -> create(MediaType.APPLICATION_JSON_VALUE, null))
+                .isInstanceOf(InvalidApiParameterException.class);
+        verify(mockContributionService, never()).commitContribution(any(), any());
     }
 }

@@ -19,8 +19,11 @@ package org.ehrbase.rest.openehr;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.ehrbase.rest.openehr.OpenehrEhrControllerTest.assertSentOnlyDuringTheCommit;
+import static org.ehrbase.rest.openehr.OpenehrEhrControllerTest.auditHeaders;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -31,6 +34,8 @@ import com.nedap.archie.rm.datavalues.DvText;
 import com.nedap.archie.rm.directory.Folder;
 import com.nedap.archie.rm.support.identification.ObjectVersionId;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import org.ehrbase.api.audit.CommitAuditHeaders;
 import org.ehrbase.api.exception.NotAcceptableException;
 import org.ehrbase.api.rest.HttpRestContext;
 import org.ehrbase.api.service.DirectoryService;
@@ -39,15 +44,18 @@ import org.ehrbase.rest.openehr.format.IdentifierResponse;
 import org.ehrbase.rest.openehr.format.PreferReturn;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
+import org.mockito.stubbing.Answer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.context.request.RequestContextHolder;
 
 class OpenehrDirectoryControllerTest {
 
@@ -65,6 +73,8 @@ class OpenehrDirectoryControllerTest {
 
     private final OpenehrDirectoryController spyController = spy(new OpenehrDirectoryController(mockDirectoryService));
 
+    private final AtomicReference<CommitAuditHeaders> sent = new AtomicReference<>();
+
     @BeforeEach
     void setUp() {
         Mockito.reset(mockDirectoryService, spyController);
@@ -74,6 +84,7 @@ class OpenehrDirectoryControllerTest {
     @AfterEach
     void tearDown() {
         HttpRestContext.clear();
+        RequestContextHolder.resetRequestAttributes();
     }
 
     private static Folder folder(String versionUid) {
@@ -88,7 +99,7 @@ class OpenehrDirectoryControllerTest {
         Folder input = folder(CREATED_VERSION);
         doReturn(folder(CREATED_VERSION)).when(mockDirectoryService).create(EHR_ID, input);
         return spyController.createDirectory(
-                EHR_ID, null, null, MediaType.APPLICATION_JSON_VALUE, accept, prefer, input);
+                EHR_ID, new HttpHeaders(), MediaType.APPLICATION_JSON_VALUE, accept, prefer, input);
     }
 
     private ResponseEntity<?> update(String accept, String prefer) {
@@ -102,8 +113,7 @@ class OpenehrDirectoryControllerTest {
                 MediaType.APPLICATION_JSON_VALUE,
                 accept,
                 prefer,
-                null,
-                null,
+                new HttpHeaders(),
                 input);
     }
 
@@ -183,5 +193,61 @@ class OpenehrDirectoryControllerTest {
         assertThat(headers.getLocation()).hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/directory/" + versionUid);
         assertThat(headers.getETag()).isEqualTo("\"" + versionUid + "\"");
         assertThat(headers.getFirst(BaseController.PREFERENCE_APPLIED)).isEqualTo(preferenceApplied);
+    }
+
+    @Test
+    void createDirectoryBindsTheAuditHeadersForTheCommit() {
+
+        doAnswer(captureSent(folder(CREATED_VERSION)))
+                .when(mockDirectoryService)
+                .create(any(), any());
+
+        spyController.createDirectory(
+                EHR_ID,
+                auditHeaders(),
+                MediaType.APPLICATION_JSON_VALUE,
+                MediaType.APPLICATION_JSON_VALUE,
+                BaseController.RETURN_MINIMAL,
+                folder(CREATED_VERSION));
+
+        assertSentOnlyDuringTheCommit(sent);
+    }
+
+    @Test
+    void updateDirectoryBindsTheAuditHeadersForTheCommit() {
+
+        doAnswer(captureSent(folder(UPDATED_VERSION)))
+                .when(mockDirectoryService)
+                .update(any(), any(), any());
+
+        spyController.updateDirectory(
+                EHR_ID,
+                new ObjectVersionId(PRECEDING_VERSION.getValue()),
+                MediaType.APPLICATION_JSON_VALUE,
+                MediaType.APPLICATION_JSON_VALUE,
+                BaseController.RETURN_MINIMAL,
+                auditHeaders(),
+                folder(CREATED_VERSION));
+
+        assertSentOnlyDuringTheCommit(sent);
+    }
+
+    @Test
+    void deleteDirectoryBindsTheAuditHeadersForTheCommit() {
+
+        doAnswer(captureSent(null)).when(mockDirectoryService).delete(any(), any());
+
+        spyController.deleteDirectory(
+                EHR_ID, auditHeaders(), MediaType.APPLICATION_JSON_VALUE, new ObjectVersionId(CREATED_VERSION));
+
+        assertSentOnlyDuringTheCommit(sent);
+    }
+
+    /// Answers the service call with `result` and remembers the bound `CommitAuditHeaders.SENT`.
+    private <T> Answer<T> captureSent(T result) {
+        return invocation -> {
+            sent.set(CommitAuditHeaders.SENT.get());
+            return result;
+        };
     }
 }
