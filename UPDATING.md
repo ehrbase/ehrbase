@@ -2,6 +2,14 @@
 
 This file documents any backwards-incompatible changes in EHRBase and assists users migrating to a new version.
 
+## EHRbase 2.41.0
+
+### Audit `system_id` validation
+
+The property `ehrbase.validation.validate-audit-system-id` (default `true`) enforces that a `system_id` sent for an
+audit, in the `openehr-audit-details` header or in a contribution, matches the system id of the server; any other value
+is rejected with `400 Bad Request`. Set it to `false` to ignore the sent value, as before.
+
 ## EHRbase 2.39.0
 
 ### Artifacts no longer on Maven Central
