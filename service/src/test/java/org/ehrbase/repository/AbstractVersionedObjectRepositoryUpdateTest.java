@@ -34,9 +34,11 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import org.ehrbase.api.exception.ObjectNotFoundException;
 import org.ehrbase.api.exception.PreconditionFailedException;
+import org.ehrbase.api.exception.StateConflictException;
 import org.jooq.Record;
 import org.jooq.Result;
 import org.jooq.UpdatableRecord;
+import org.jooq.impl.DSL;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -199,7 +201,28 @@ public abstract class AbstractVersionedObjectRepositoryUpdateTest<
 
         assertThatThrownBy(() -> callUpdate(repository, EHR_ID, versionedObject))
                 .isInstanceOf(PreconditionFailedException.class)
-                .hasMessage("If-Match version_uid does not match latest version");
+                .hasMessage("If-Match version_uid does not match latest version")
+                .hasCauseInstanceOf(DuplicateKeyException.class);
+    }
+
+    @Test
+    void deleteErrorConcurrentModification() {
+
+        VH versionRecord = versionRecord(r -> {
+            r.set(AbstractVersionedObjectRepository.VERSION_PROTOTYPE.SYS_VERSION, 1);
+        });
+
+        doReturn(mockResult(versionRecord)).when(repository).findVersionHeadRecords(any());
+
+        // a concurrent update or delete of version 1 has already copied it to the history
+        doThrow(new DuplicateKeyException("comp_version_history_pkey"))
+                .when(repository)
+                .copyHeadToHistory(any(), any(), any());
+
+        assertThatThrownBy(() -> repository.delete(EHR_ID, t -> DSL.noCondition(), 1, null, null, "not found"))
+                .isInstanceOf(StateConflictException.class)
+                .hasMessage("If-Match version_uid does not match latest version")
+                .hasCauseInstanceOf(DuplicateKeyException.class);
     }
 
     @Test
