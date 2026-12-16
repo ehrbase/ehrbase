@@ -18,7 +18,6 @@
 package org.ehrbase.rest.openehr;
 
 import static org.ehrbase.api.rest.HttpRestContext.EHR_ID;
-import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.web.util.UriComponentsBuilder.fromPath;
 
 import com.nedap.archie.rm.directory.Folder;
@@ -37,7 +36,6 @@ import org.ehrbase.rest.BaseController;
 import org.ehrbase.rest.openehr.specification.DirectoryApiSpecification;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -71,17 +69,19 @@ public class OpenehrDirectoryController extends BaseController implements Direct
      */
     @Override
     @PostMapping(path = "/{ehr_id}/directory")
-    public ResponseEntity<Folder> createDirectory(
+    public ResponseEntity<?> createDirectory(
             @PathVariable(name = "ehr_id") UUID ehrId,
             @RequestHeader HttpHeaders headers,
             @RequestHeader(name = HttpHeaders.CONTENT_TYPE) String contentType,
             @RequestHeader(name = HttpHeaders.ACCEPT, defaultValue = MediaType.APPLICATION_JSON_VALUE) String accept,
-            @RequestHeader(name = PREFER, defaultValue = RETURN_MINIMAL) String prefer,
+            @RequestHeader(name = PREFER, required = false) String prefer,
             @RequestBody Folder folder) {
+
+        MediaType responseType = resolveWriteContentType(prefer, accept);
 
         var createdFolder = commitAudit(headers).call(() -> directoryService.create(ehrId, folder));
 
-        return createDirectoryResponse(POST, prefer, accept, createdFolder, ehrId);
+        return writeResponse(prefer, responseType, createdFolder, ehrId, HttpStatus.CREATED);
     }
 
     /**
@@ -89,21 +89,22 @@ public class OpenehrDirectoryController extends BaseController implements Direct
      */
     @Override
     @PutMapping(path = "/{ehr_id}/directory")
-    public ResponseEntity<Folder> updateDirectory(
+    public ResponseEntity<?> updateDirectory(
             @PathVariable(name = "ehr_id") UUID ehrId,
             @RequestHeader(name = HttpHeaders.IF_MATCH) ObjectVersionId folderId,
             @RequestHeader(name = HttpHeaders.CONTENT_TYPE) String contentType,
             @RequestHeader(name = HttpHeaders.ACCEPT, defaultValue = MediaType.APPLICATION_JSON_VALUE) String accept,
-            @RequestHeader(name = PREFER, defaultValue = RETURN_MINIMAL) String prefer,
+            @RequestHeader(name = PREFER, required = false) String prefer,
             @RequestHeader HttpHeaders headers,
             @RequestBody Folder folder) {
 
         folderId.setValue(parseIfMatchHeaderValue(folderId.getValue()));
+        MediaType responseType = resolveWriteContentType(prefer, accept);
 
         // Update folder and get new version
         Folder updatedFolder = commitAudit(headers).call(() -> directoryService.update(ehrId, folder, folderId));
 
-        return createDirectoryResponse(HttpMethod.PUT, prefer, accept, updatedFolder, ehrId);
+        return writeResponse(prefer, responseType, updatedFolder, ehrId, HttpStatus.OK);
     }
 
     /**
@@ -123,7 +124,7 @@ public class OpenehrDirectoryController extends BaseController implements Direct
 
         createRestContext(ehrId, folderId.toString());
 
-        return createDirectoryResponse(HttpMethod.DELETE, null, accept, null, ehrId);
+        return ResponseEntity.noContent().build();
     }
 
     /**
@@ -150,7 +151,7 @@ public class OpenehrDirectoryController extends BaseController implements Direct
                             "Folder with id %s and path %s does not exist.", versionUid, path != null ? path : "/"));
         }
 
-        return createDirectoryResponse(HttpMethod.GET, RETURN_REPRESENTATION, accept, foundFolder.get(), ehrId);
+        return folderResponse(accept, foundFolder.get(), ehrId);
     }
 
     private void validateVersionUid(ObjectVersionId versionUid) {
@@ -199,45 +200,38 @@ public class OpenehrDirectoryController extends BaseController implements Direct
                             .formatted(ehrId.toString(), path != null ? path : "/"));
         }
 
-        return createDirectoryResponse(HttpMethod.GET, RETURN_REPRESENTATION, accept, foundFolder.get(), ehrId);
+        return folderResponse(accept, foundFolder.get(), ehrId);
     }
 
-    private ResponseEntity<Folder> createDirectoryResponse(
-            HttpMethod method, String prefer, String accept, Folder folderDto, UUID ehrId) {
+    private ResponseEntity<?> writeResponse(
+            String prefer, MediaType responseType, Folder folderDto, UUID ehrId, HttpStatus status) {
+        createRestContext(ehrId, folderDto.getUid().toString());
+        return preferResponse(
+                prefer,
+                directoryHeaders(folderDto, ehrId),
+                status,
+                HttpStatus.NO_CONTENT,
+                folderDto.getUid().getValue(),
+                () -> responseType,
+                () -> folderDto);
+    }
+
+    private ResponseEntity<Folder> folderResponse(String accept, Folder folderDto, UUID ehrId) {
+        createRestContext(ehrId, folderDto.getUid().toString());
+        HttpHeaders headers = directoryHeaders(folderDto, ehrId);
+        headers.setContentType(resolveContentType(accept));
+        return ResponseEntity.ok().headers(headers).body(folderDto);
+    }
+
+    private HttpHeaders directoryHeaders(Folder folderDto, UUID ehrId) {
+        String versionUid = folderDto.getUid().toString();
+
         HttpHeaders headers = new HttpHeaders();
-        HttpStatus successStatus;
-        Folder body;
-
-        if (prefer != null && prefer.equals(RETURN_REPRESENTATION)) {
-            headers.setContentType(resolveContentType(accept));
-            body = folderDto;
-            successStatus = getSuccessStatus(method);
-        } else {
-            body = null;
-            successStatus = HttpStatus.NO_CONTENT;
-        }
-
-        if (folderDto != null) {
-
-            String versionUid = folderDto.getUid().toString();
-            headers.setETag("\"" + versionUid + "\"");
-            headers.setLocation(createLocationUri(EHR, ehrId.toString(), DIRECTORY, versionUid));
-
-            // TODO: Extract last modified from SysPeriod timestamp of fetched folder record
-            headers.setLastModified(System.currentTimeMillis());
-            createRestContext(ehrId, versionUid);
-        }
-
-        return new ResponseEntity<>(body, headers, successStatus);
-    }
-
-    private HttpStatus getSuccessStatus(HttpMethod method) {
-        if (method.equals(HttpMethod.POST)) {
-            return HttpStatus.CREATED;
-        } else if (method.equals(HttpMethod.DELETE)) {
-            return HttpStatus.NO_CONTENT;
-        }
-        return HttpStatus.OK;
+        headers.setETag("\"" + versionUid + "\"");
+        headers.setLocation(createLocationUri(EHR, ehrId.toString(), DIRECTORY, versionUid));
+        // TODO: Extract last modified from SysPeriod timestamp of fetched folder record
+        headers.setLastModified(System.currentTimeMillis());
+        return headers;
     }
 
     /**

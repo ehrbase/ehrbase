@@ -34,6 +34,7 @@ import org.ehrbase.openehr.sdk.webtemplate.model.WebTemplate;
 import org.ehrbase.rest.BaseController;
 import org.ehrbase.rest.openehr.format.CompositionRepresentation;
 import org.ehrbase.rest.openehr.format.OpenEHRMediaType;
+import org.ehrbase.rest.openehr.format.PreferReturn;
 import org.ehrbase.rest.openehr.specification.TemplateApiSpecification;
 import org.openehr.schemas.v1.OPERATIONALTEMPLATE;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -97,7 +98,7 @@ public class OpenehrTemplateController extends BaseController implements Templat
                 templateResponseBuilder(HttpStatus.CREATED, templateId, MediaType.APPLICATION_XML);
 
         // return either representation body or only the created response
-        if (RETURN_REPRESENTATION.equals(prefer)) {
+        if (PreferReturn.of(prefer) == PreferReturn.REPRESENTATION) {
             String responseTemplate = templateService.findOperationalTemplate(templateId);
             return bodyBuilder.body(responseTemplate);
         } else {

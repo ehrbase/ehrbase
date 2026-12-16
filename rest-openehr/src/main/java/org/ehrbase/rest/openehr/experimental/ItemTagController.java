@@ -28,6 +28,7 @@ import org.ehrbase.api.dto.experimental.ItemTagDto.ItemTagRMType;
 import org.ehrbase.api.exception.UnprocessableEntityException;
 import org.ehrbase.api.service.experimental.ItemTagService;
 import org.ehrbase.rest.BaseController;
+import org.ehrbase.rest.openehr.format.PreferReturn;
 import org.ehrbase.rest.openehr.specification.experimental.ItemTagApiSpecification;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -165,7 +166,7 @@ public class ItemTagController extends BaseController implements ItemTagApiSpeci
         URI uri = createLocationUri(EHR, ehrId.toString(), locationPart, versionedObjectUid, "item_tag");
         ResponseEntity.BodyBuilder bodyBuilder = ResponseEntity.ok().location(uri);
 
-        if (RETURN_REPRESENTATION.equals(prefer)) {
+        if (PreferReturn.of(prefer) == PreferReturn.REPRESENTATION) {
             List<ItemTagDto> tags = itemTagService.findItemTag(ehrId, compositionUid, itemTagType, tagIds, List.of());
             return bodyBuilder.body(tags);
         } else {

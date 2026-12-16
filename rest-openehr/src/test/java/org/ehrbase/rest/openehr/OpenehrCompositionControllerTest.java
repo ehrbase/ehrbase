@@ -21,10 +21,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.ehrbase.rest.openehr.OpenehrEhrControllerTest.assertSentOnlyDuringTheCommit;
 import static org.ehrbase.rest.openehr.OpenehrEhrControllerTest.auditHeaders;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 import com.nedap.archie.rm.archetyped.Archetyped;
 import com.nedap.archie.rm.archetyped.TemplateId;
@@ -34,81 +36,276 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.ehrbase.api.audit.CommitAuditHeaders;
+import org.ehrbase.api.rest.HttpRestContext;
 import org.ehrbase.api.service.CompositionService;
-import org.ehrbase.api.service.SystemService;
+import org.ehrbase.openehr.sdk.response.dto.ehrscape.CompositionFormat;
+import org.ehrbase.openehr.sdk.response.dto.ehrscape.StructuredString;
+import org.ehrbase.openehr.sdk.response.dto.ehrscape.StructuredStringFormat;
+import org.ehrbase.rest.BaseController;
+import org.ehrbase.rest.openehr.format.IdentifierResponse;
+import org.ehrbase.rest.openehr.format.PreferReturn;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.context.request.RequestContextHolder;
 
 class OpenehrCompositionControllerTest {
 
-    private static final String EHR_ID = "1c5ea8a0-2e3d-4bd5-a8b5-9bb7e3f0c2a1";
-    private static final UUID COMPOSITION_ID = UUID.fromString("0b6a3bd4-1a4d-46a5-9a1e-3c3ad57f1e0d");
-    private static final String VERSION_ID = COMPOSITION_ID + "::test.ehr.controller::1";
-    private static final String JSON = MediaType.APPLICATION_JSON_VALUE;
+    private static final String RETURN_IDENTIFIER = PreferReturn.IDENTIFIER.headerValue();
+
+    private static final String CONTEXT_PATH = "https://test.composition.controller/ehrbase/rest";
+    private static final String SYSTEM_ID = "test.composition.controller";
+
+    private static final UUID EHR_ID = UUID.fromString("b9c2e2a4-6a8a-4f5c-9b8e-0d0f6a1c2b3d");
+    private static final UUID COMPOSITION_ID = UUID.fromString("4f7d5e2c-1b3a-4c6d-8e9f-0a1b2c3d4e5f");
+    private static final String VERSION_ID = "%s::%s::1".formatted(COMPOSITION_ID, SYSTEM_ID);
+    private static final String BODY = "{\"_type\":\"COMPOSITION\"}";
 
     private final CompositionService mockCompositionService = mock();
-    private final SystemService mockSystemService = mock();
-    private final OpenehrCompositionController controller =
-            spy(new OpenehrCompositionController(mockCompositionService, mockSystemService));
+
+    private final OpenehrCompositionController spyController =
+            spy(new OpenehrCompositionController(mockCompositionService, () -> SYSTEM_ID));
+
+    private final Composition composition = composition();
+
     private final AtomicReference<CommitAuditHeaders> sent = new AtomicReference<>();
 
     @BeforeEach
     void setUp() {
-        doReturn("https://test.ehrbase.org/ehrbase").when(controller).getContextPath();
-        doReturn("test.ehr.controller").when(mockSystemService).getSystemId();
-        doReturn(composition()).when(mockCompositionService).buildComposition(any(), any(), any());
+        Mockito.reset(mockCompositionService, spyController);
+        doReturn(CONTEXT_PATH).when(spyController).getContextPath();
+        doReturn(composition).when(mockCompositionService).buildComposition(any(), eq(CompositionFormat.JSON), any());
         doReturn("test.template").when(mockCompositionService).retrieveTemplateId(any());
     }
 
     @AfterEach
     void tearDown() {
+        HttpRestContext.clear();
         RequestContextHolder.resetRequestAttributes();
+    }
+
+    private ResponseEntity<?> create(String accept, String prefer) {
+        doReturn(Optional.of(COMPOSITION_ID)).when(mockCompositionService).create(EHR_ID, composition);
+        return spyController.createComposition(
+                new HttpHeaders(),
+                MediaType.APPLICATION_JSON_VALUE,
+                accept,
+                prefer,
+                EHR_ID.toString(),
+                null,
+                null,
+                BODY);
+    }
+
+    private ResponseEntity<?> update(String accept, String prefer) {
+        doReturn(Optional.of(COMPOSITION_ID)).when(mockCompositionService).update(eq(EHR_ID), any(), eq(composition));
+        return spyController.updateComposition(
+                new HttpHeaders(),
+                MediaType.APPLICATION_JSON_VALUE,
+                accept,
+                prefer,
+                "\"%s::%s::1\"".formatted(COMPOSITION_ID, SYSTEM_ID),
+                EHR_ID.toString(),
+                COMPOSITION_ID.toString(),
+                null,
+                null,
+                BODY);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "application/json|return=identifier|application/json",
+                "application/xml|return=identifier|application/xml",
+                "application/openehr.wt.flat.schema+json|return=identifier|application/json",
+                "application/json|RETURN=\"identifier\"; foo=bar|application/json"
+            })
+    void createIdentifier(String accept, String prefer, String expectedContentType) {
+
+        ResponseEntity<?> response = create(accept, prefer);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getBody()).isEqualTo(new IdentifierResponse(versionUid(1)));
+        assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType(expectedContentType));
+        assertCommonHeaders(response, 1, RETURN_IDENTIFIER);
+        verifyNoRetrieve();
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {"|", "''|", "return=minimal|return=minimal", "return=unknown|"})
+    void createMinimal(String prefer, String expectedPreferenceApplied) {
+
+        ResponseEntity<?> response = create(MediaType.APPLICATION_JSON_VALUE, prefer);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(response.getBody()).isNull();
+        assertCommonHeaders(response, 1, expectedPreferenceApplied);
+        verifyNoRetrieve();
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "application/json|JSON",
+                "application/xml|XML",
+                "application/openehr.wt.flat.schema+json|FLAT",
+                "application/openehr.wt.structured.schema+json|STRUCTURED"
+            })
+    void createRepresentation(String accept, CompositionFormat format) {
+
+        mockRetrieve(1, format);
+        ResponseEntity<?> response = create(accept, PreferReturn.REPRESENTATION.headerValue());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getBody()).isEqualTo(BODY);
+        assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType(accept));
+        assertCommonHeaders(response, 1, PreferReturn.REPRESENTATION.headerValue());
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "application/json|application/json",
+                "application/xml|application/xml",
+                "application/openehr.wt.structured.schema+json|application/json"
+            })
+    void updateIdentifier(String accept, String expectedContentType) {
+
+        ResponseEntity<?> response = update(accept, RETURN_IDENTIFIER);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(new IdentifierResponse(versionUid(2)));
+        assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType(expectedContentType));
+        assertCommonHeaders(response, 2, RETURN_IDENTIFIER);
+        verifyNoRetrieve();
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {"|", "''|", "return=minimal|return=minimal"})
+    void updateMinimal(String prefer, String expectedPreferenceApplied) {
+
+        ResponseEntity<?> response = update(MediaType.APPLICATION_JSON_VALUE, prefer);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(response.getBody()).isNull();
+        assertCommonHeaders(response, 2, expectedPreferenceApplied);
+        verifyNoRetrieve();
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "application/json|JSON",
+                "application/xml|XML",
+                "application/openehr.wt.flat.schema+json|FLAT",
+                "application/openehr.wt.structured.schema+json|STRUCTURED"
+            })
+    void updateRepresentation(String accept, CompositionFormat format) {
+
+        mockRetrieve(2, format);
+        ResponseEntity<?> response = update(accept, PreferReturn.REPRESENTATION.headerValue());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(BODY);
+        assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType(accept));
+        assertCommonHeaders(response, 2, PreferReturn.REPRESENTATION.headerValue());
+    }
+
+    private void mockRetrieve(int version, CompositionFormat format) {
+        Composition retrieved = new Composition();
+        doReturn(Optional.of(retrieved)).when(mockCompositionService).retrieve(EHR_ID, COMPOSITION_ID, version);
+        doReturn(new StructuredString(BODY, StructuredStringFormat.JSON))
+                .when(mockCompositionService)
+                .serialize(retrieved, format);
+    }
+
+    private void verifyNoRetrieve() {
+        verify(mockCompositionService, Mockito.never()).retrieve(any(), any(), any());
+        verify(mockCompositionService, Mockito.never()).serialize(any(), any());
+    }
+
+    private static String versionUid(int version) {
+        return "%s::%s::%d".formatted(COMPOSITION_ID, SYSTEM_ID, version);
+    }
+
+    private static void assertCommonHeaders(ResponseEntity<?> response, int version, String preferenceApplied) {
+        HttpHeaders headers = response.getHeaders();
+        assertThat(headers.getLocation())
+                .hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/composition/" + COMPOSITION_ID);
+        assertThat(headers.getETag()).isEqualTo("\"" + versionUid(version) + "\"");
+        assertThat(headers.getFirst(BaseController.PREFERENCE_APPLIED)).isEqualTo(preferenceApplied);
     }
 
     @Test
     void createCompositionBindsTheAuditHeadersForTheCommit() {
+
         doAnswer(captureSent(Optional.of(COMPOSITION_ID)))
                 .when(mockCompositionService)
                 .create(any(), any());
 
-        controller.createComposition(auditHeaders(), JSON, null, null, EHR_ID, null, null, "{}");
+        spyController.createComposition(
+                auditHeaders(), MediaType.APPLICATION_JSON_VALUE, null, null, EHR_ID.toString(), null, null, BODY);
 
         assertSentOnlyDuringTheCommit(sent);
     }
 
     @Test
     void updateCompositionBindsTheAuditHeadersForTheCommit() {
+
         doAnswer(captureSent(Optional.of(COMPOSITION_ID)))
                 .when(mockCompositionService)
                 .update(any(), any(), any());
 
-        controller.updateComposition(
-                auditHeaders(), JSON, null, null, VERSION_ID, EHR_ID, COMPOSITION_ID.toString(), null, null, "{}");
+        spyController.updateComposition(
+                auditHeaders(),
+                MediaType.APPLICATION_JSON_VALUE,
+                null,
+                null,
+                VERSION_ID,
+                EHR_ID.toString(),
+                COMPOSITION_ID.toString(),
+                null,
+                null,
+                BODY);
 
         assertSentOnlyDuringTheCommit(sent);
     }
 
     @Test
     void deleteCompositionBindsTheAuditHeadersForTheCommit() {
+
         doAnswer(captureSent(null)).when(mockCompositionService).delete(any(), any());
 
-        controller.deleteComposition(auditHeaders(), EHR_ID, VERSION_ID);
+        spyController.deleteComposition(auditHeaders(), EHR_ID.toString(), VERSION_ID);
 
         assertSentOnlyDuringTheCommit(sent);
     }
 
     @Test
     void deleteCompositionReturnsNextVersionInETagAndLocation() {
-        var response = controller.deleteComposition(auditHeaders(), EHR_ID, VERSION_ID);
 
-        String expectedDeletedUid = COMPOSITION_ID + "::test.ehr.controller::2";
+        var response = spyController.deleteComposition(auditHeaders(), EHR_ID.toString(), VERSION_ID);
+
+        String expectedDeletedUid = versionUid(2);
         assertThat(response.getHeaders().getETag()).isEqualTo("\"" + expectedDeletedUid + "\"");
         assertThat(response.getHeaders().getLocation())
-                .hasToString("https://test.ehrbase.org/ehrbase/ehr/" + EHR_ID + "/composition/" + expectedDeletedUid);
+                .hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/composition/" + expectedDeletedUid);
     }
 
     /// Answers the service call with `result` and remembers the bound `CommitAuditHeaders.SENT`.
