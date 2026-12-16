@@ -275,7 +275,12 @@ public abstract class AbstractVersionedObjectRepository<
         }
 
         OffsetDateTime now = createCurrentTime(firstRecord.get(HISTORY_PROTOTYPE.SYS_PERIOD_LOWER));
-        copyHeadToHistory(versionHead, now, HistoryOperation.DELETE);
+        try {
+            copyHeadToHistory(versionHead, now, HistoryOperation.DELETE);
+        } catch (DuplicateKeyException e) {
+            // concurrent modification: another update or delete already moved this version to the history
+            throw new StateConflictException(NOT_MATCH_LATEST_VERSION, e);
+        }
 
         deleteHead(condition, version, StateConflictException::new);
 
@@ -501,9 +506,9 @@ public abstract class AbstractVersionedObjectRepository<
         } else {
             try {
                 copyHeadToHistory(versionHeads.getFirst(), now, HistoryOperation.UPDATE);
-            } catch (DuplicateKeyException _) {
+            } catch (DuplicateKeyException e) {
                 // concurrent modification: another update already moved this version to the history
-                throw new PreconditionFailedException(NOT_MATCH_LATEST_VERSION);
+                throw new PreconditionFailedException(NOT_MATCH_LATEST_VERSION, e);
             }
             deleteHead(condition, headVersion, PreconditionFailedException::new);
         }
