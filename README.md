@@ -189,6 +189,6 @@ and [Peter L. Reichertz Institute for Medical Informatics of TU Braunschweig and
 
 EHRbase uses the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 
-## Stargazers over time
+## Star History
 
-[![Stargazers over time](https://starchart.cc/ehrbase/ehrbase.svg)](https://starchart.cc/ehrbase/ehrbase)
+[![Star History Chart](https://api.star-history.com/chart?repos=ehrbase/ehrbase&type=date&legend=top-left)](https://www.star-history.com/?repos=ehrbase%2Fehrbase&type=date&legend=top-left)
