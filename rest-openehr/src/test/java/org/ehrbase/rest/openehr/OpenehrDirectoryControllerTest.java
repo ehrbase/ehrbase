@@ -228,7 +228,7 @@ class OpenehrDirectoryControllerTest {
 
     private static void assertCommonHeaders(ResponseEntity<?> response, String versionUid, String preferenceApplied) {
         HttpHeaders headers = response.getHeaders();
-        assertThat(headers.getETag()).isEqualTo("\"" + versionUid + "\"");
+        assertThat(headers.getETag()).isEqualTo("W/\"" + versionUid + "\"");
         assertThat(headers.getFirst(BaseController.PREFERENCE_APPLIED)).isEqualTo(preferenceApplied);
     }
 

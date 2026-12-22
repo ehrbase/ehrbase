@@ -109,6 +109,7 @@ class OpenehrTemplateControllerTest {
                 .containsExactly(MediaType.APPLICATION_XML_VALUE);
         assertThat(response.getHeaders().get(HttpHeaders.LOCATION))
                 .containsExactly(CONTEXT_PATH + "/definition/template/adl1.4/" + SAMPLE_ID);
+        assertThat(response.getHeaders().getETag()).isEqualTo("W/\"test-template\"");
 
         if (expectRepresentation) {
             assertThat(response.getBody()).isEqualTo(SAMPLE_OPT);
@@ -132,6 +133,7 @@ class OpenehrTemplateControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().get(HttpHeaders.CONTENT_TYPE)).containsExactly("application/xml");
         assertThat(response.getHeaders().getLocation()).isNull();
+        assertThat(response.getHeaders().getETag()).isEqualTo("W/\"test-template\"");
         assertThat(response.getBody()).isInstanceOf(String.class).isEqualTo(SAMPLE_OPT);
     }
 
