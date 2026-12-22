@@ -542,7 +542,7 @@ vars.put(&quot;templateVersion&quot;, UUID.randomUUID().toString());</stringProp
           <RegexExtractor guiclass="RegexExtractorGui" testclass="RegexExtractor" testname="Regular Expression Extractor" enabled="true">
             <stringProp name="RegexExtractor.useHeaders">true</stringProp>
             <stringProp name="RegexExtractor.refname">templateId</stringProp>
-            <stringProp name="RegexExtractor.regex">ETag: &quot;(.+)&quot;</stringProp>
+            <stringProp name="RegexExtractor.regex">ETag: (?:W/)?&quot;(.+)&quot;</stringProp>
             <stringProp name="RegexExtractor.template">$1$</stringProp>
             <stringProp name="RegexExtractor.default"></stringProp>
             <stringProp name="RegexExtractor.match_number"></stringProp>
@@ -656,7 +656,7 @@ vars.put(&quot;templateVersion&quot;, UUID.randomUUID().toString());</stringProp
           <RegexExtractor guiclass="RegexExtractorGui" testclass="RegexExtractor" testname="Regular Expression Extractor" enabled="true">
             <stringProp name="RegexExtractor.useHeaders">true</stringProp>
             <stringProp name="RegexExtractor.refname">ehrId</stringProp>
-            <stringProp name="RegexExtractor.regex">ETag: &quot;([a-f0-9-]+)&quot;</stringProp>
+            <stringProp name="RegexExtractor.regex">ETag: (?:W/)?&quot;([a-f0-9-]+)&quot;</stringProp>
             <stringProp name="RegexExtractor.template">$1$</stringProp>
             <stringProp name="RegexExtractor.default"></stringProp>
             <stringProp name="RegexExtractor.match_number"></stringProp>
@@ -922,7 +922,7 @@ vars.put(&quot;templateVersion&quot;, UUID.randomUUID().toString());</stringProp
           <RegexExtractor guiclass="RegexExtractorGui" testclass="RegexExtractor" testname="Regular Expression Extractor - compositionId" enabled="true">
             <stringProp name="RegexExtractor.useHeaders">true</stringProp>
             <stringProp name="RegexExtractor.refname">compositionId</stringProp>
-            <stringProp name="RegexExtractor.regex">ETag: &quot;(.+)&quot;</stringProp>
+            <stringProp name="RegexExtractor.regex">ETag: (?:W/)?&quot;(.+)&quot;</stringProp>
             <stringProp name="RegexExtractor.template">$1$</stringProp>
             <stringProp name="RegexExtractor.default"></stringProp>
             <stringProp name="RegexExtractor.match_number"></stringProp>
@@ -1200,7 +1200,7 @@ vars.put(&quot;system_id&quot;, &quot;local.ehrbase.org&quot;);</stringProp>
           <RegexExtractor guiclass="RegexExtractorGui" testclass="RegexExtractor" testname="Regular Expression Extractor" enabled="true">
             <stringProp name="RegexExtractor.useHeaders">true</stringProp>
             <stringProp name="RegexExtractor.refname">compositionId</stringProp>
-            <stringProp name="RegexExtractor.regex">ETag: &quot;(.+)&quot;</stringProp>
+            <stringProp name="RegexExtractor.regex">ETag: (?:W/)?&quot;(.+)&quot;</stringProp>
             <stringProp name="RegexExtractor.template">$1$</stringProp>
             <stringProp name="RegexExtractor.default"></stringProp>
             <stringProp name="RegexExtractor.match_number"></stringProp>
@@ -1327,7 +1327,7 @@ vars.put(&quot;system_id&quot;, &quot;local.ehrbase.org&quot;);</stringProp>
           <RegexExtractor guiclass="RegexExtractorGui" testclass="RegexExtractor" testname="Regular Expression Extractor - directoryId" enabled="true">
             <stringProp name="RegexExtractor.useHeaders">true</stringProp>
             <stringProp name="RegexExtractor.refname">directoryId</stringProp>
-            <stringProp name="RegexExtractor.regex">ETag: &quot;(.+)&quot;</stringProp>
+            <stringProp name="RegexExtractor.regex">ETag: (?:W/)?&quot;(.+)&quot;</stringProp>
             <stringProp name="RegexExtractor.template">$1$</stringProp>
             <stringProp name="RegexExtractor.default"></stringProp>
             <stringProp name="RegexExtractor.match_number"></stringProp>
@@ -1420,7 +1420,7 @@ vars.put(&quot;system_id&quot;, &quot;local.ehrbase.org&quot;);</stringProp>
           <RegexExtractor guiclass="RegexExtractorGui" testclass="RegexExtractor" testname="Regular Expression Extractor - directoryId" enabled="true">
             <stringProp name="RegexExtractor.useHeaders">true</stringProp>
             <stringProp name="RegexExtractor.refname">directoryId</stringProp>
-            <stringProp name="RegexExtractor.regex">ETag: &quot;(.+)&quot;</stringProp>
+            <stringProp name="RegexExtractor.regex">ETag: (?:W/)?&quot;(.+)&quot;</stringProp>
             <stringProp name="RegexExtractor.template">$1$</stringProp>
             <stringProp name="RegexExtractor.default"></stringProp>
             <stringProp name="RegexExtractor.match_number"></stringProp>
@@ -1756,7 +1756,7 @@ vars.put(&quot;system_id&quot;, &quot;local.ehrbase.org&quot;);</stringProp>
           <RegexExtractor guiclass="RegexExtractorGui" testclass="RegexExtractor" testname="Regular Expression Extractor - contributionUUID" enabled="true">
             <stringProp name="RegexExtractor.useHeaders">true</stringProp>
             <stringProp name="RegexExtractor.refname">contributionUUID</stringProp>
-            <stringProp name="RegexExtractor.regex">ETag: &quot;(.+)&quot;</stringProp>
+            <stringProp name="RegexExtractor.regex">ETag: (?:W/)?&quot;(.+)&quot;</stringProp>
             <stringProp name="RegexExtractor.template">$1$</stringProp>
             <stringProp name="RegexExtractor.default"></stringProp>
             <stringProp name="RegexExtractor.match_number"></stringProp>

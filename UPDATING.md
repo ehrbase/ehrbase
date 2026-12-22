@@ -10,6 +10,11 @@ The property `ehrbase.validation.validate-audit-system-id` (default `true`) enfo
 audit, in the `openehr-audit-details` header or in a contribution, matches the system id of the server; any other value
 is rejected with `400 Bad Request`. Set it to `false` to ignore the sent value, as before.
 
+### Weak `ETag` response headers
+
+`ETag` response headers are now weak (`W/"..."`), as of openEHR REST API 1.1.0. `If-Match` still rejects weak values with
+`400 Bad Request`, so clients that reuse the received `ETag` there must strip the `W/` prefix first.
+
 ## EHRbase 2.39.0
 
 ### Artifacts no longer on Maven Central

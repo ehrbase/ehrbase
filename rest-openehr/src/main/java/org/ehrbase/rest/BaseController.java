@@ -43,6 +43,7 @@ import org.ehrbase.rest.openehr.format.IdentifierResponse;
 import org.ehrbase.rest.openehr.format.OpenEHRMediaType;
 import org.ehrbase.rest.openehr.format.PreferReturn;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ETag;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -285,6 +286,11 @@ public abstract class BaseController {
             return OptionalInt.of(version);
         }
         return OptionalInt.empty();
+    }
+
+    /// Value of the `ETag` response header: a weak entity tag `W/"identifier"` (openEHR REST API 1.1.0).
+    protected static String weakETag(String identifier) {
+        return new ETag(identifier, true).formattedTag();
     }
 
     /// Strips the optional ETag-style double quotes (RFC 7232) from an `If-Match` header value,

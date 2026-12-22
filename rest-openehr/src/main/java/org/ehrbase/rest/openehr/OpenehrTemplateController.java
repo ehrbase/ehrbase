@@ -266,7 +266,7 @@ public class OpenehrTemplateController extends BaseController implements Templat
 
         return ResponseEntity.status(status)
                 .contentType(mediaType)
-                .eTag("\"%s\"".formatted(templateId))
+                .eTag(weakETag(templateId))
                 // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
                 .lastModified(123124442);
     }
