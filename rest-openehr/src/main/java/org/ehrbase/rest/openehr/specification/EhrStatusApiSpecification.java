@@ -146,7 +146,7 @@ public interface EhrStatusApiSpecification {
                 @ApiResponse(
                         responseCode = "412",
                         description =
-                                "Precondition Failed, is returned when <code>If-Match</code> request header doesn't match the latest version on the service side. Returns also latest <code>version_uid</code> in the <code>Location</code> and <codeETag></code> headers.",
+                                "Precondition Failed, is returned when <code>If-Match</code> request header doesn't match the latest version on the service side.",
                         content = @Content(schema = @Schema(hidden = true)))
             },
             externalDocs =
