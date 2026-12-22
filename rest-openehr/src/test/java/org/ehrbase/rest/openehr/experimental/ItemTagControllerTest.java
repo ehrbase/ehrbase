@@ -79,7 +79,6 @@ class ItemTagControllerTest {
     @BeforeEach
     void setUp() {
         Mockito.reset(mockItemTagService, spyController);
-        doReturn("https://openehr.test.item-tag.com/rest").when(spyController).getContextPath();
     }
 
     @Test
@@ -104,8 +103,8 @@ class ItemTagControllerTest {
         controller.upsertCompositionItemTags(null, SAMPLE_EHR_ID, targetId, List.of(tag));
         controller.upsertEhrStatusItemTags(null, SAMPLE_EHR_ID, targetId, List.of(tag));
 
-        verify(controller, times(1)).upsertItemTags(null, SAMPLE_EHR_ID, targetId, ItemTagDto.ItemTagRMType.COMPOSITION, "composition", List.of(tag));
-        verify(controller, times(1)).upsertItemTags(null, SAMPLE_EHR_ID, targetId, ItemTagDto.ItemTagRMType.EHR_STATUS, "ehr_status", List.of(tag));
+        verify(controller, times(1)).upsertItemTags(null, SAMPLE_EHR_ID, targetId, ItemTagDto.ItemTagRMType.COMPOSITION, List.of(tag));
+        verify(controller, times(1)).upsertItemTags(null, SAMPLE_EHR_ID, targetId, ItemTagDto.ItemTagRMType.EHR_STATUS, List.of(tag));
         // @format:on
     }
 
@@ -120,7 +119,6 @@ class ItemTagControllerTest {
                                 SAMPLE_EHR_ID,
                                 "21bfba85-aaa6-4190-b6dd-4968cb84b549",
                                 ItemTagDto.ItemTagRMType.EHR_STATUS,
-                                "ehr_status",
                                 List.of()));
         assertEquals("ItemTags are empty", exception.getMessage());
     }
@@ -165,19 +163,10 @@ class ItemTagControllerTest {
         doReturn(tags).when(mockItemTagService).findItemTag(any(), any(), any(), any(), any());
 
         ResponseEntity<Object> response = controller()
-                .upsertItemTags(
-                        prefer,
-                        SAMPLE_EHR_ID,
-                        targetId,
-                        ItemTagDto.ItemTagRMType.valueOf(type),
-                        type.toLowerCase(),
-                        tags);
+                .upsertItemTags(prefer, SAMPLE_EHR_ID, targetId, ItemTagDto.ItemTagRMType.valueOf(type), tags);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(
-                "https://openehr.test.item-tag.com/rest/ehr/%s/%s/%s/item_tag"
-                        .formatted(SAMPLE_EHR_ID, type.toLowerCase(), targetId),
-                response.getHeaders().getFirst(HttpHeaders.LOCATION));
+        assertNull(response.getHeaders().getFirst(HttpHeaders.LOCATION));
 
         return Optional.ofNullable(response.getBody())
                 .map(it -> (List<Object>) it)
@@ -189,8 +178,7 @@ class ItemTagControllerTest {
     private ResponseEntity<List<ItemTagDto>> getItemTags(
             String targetId, ItemTagRMType type, List<String> ids, List<String> keys) {
 
-        return controller()
-                .getItemTag(SAMPLE_EHR_ID, targetId, type, type.name().toLowerCase(), ids, keys);
+        return controller().getItemTag(SAMPLE_EHR_ID, targetId, type, ids, keys);
     }
 
     @Test
@@ -203,8 +191,8 @@ class ItemTagControllerTest {
         controller.getCompositionItemTags(SAMPLE_EHR_ID, targetId, List.of(), List.of());
         controller.getEhrStatusItemTags(SAMPLE_EHR_ID, targetId, List.of(), List.of());
 
-        verify(controller, times(1)).getItemTag(SAMPLE_EHR_ID, targetId, ItemTagDto.ItemTagRMType.COMPOSITION, "composition", List.of(), List.of());
-        verify(controller, times(1)).getItemTag(SAMPLE_EHR_ID, targetId, ItemTagDto.ItemTagRMType.EHR_STATUS, "ehr_status", List.of(), List.of());
+        verify(controller, times(1)).getItemTag(SAMPLE_EHR_ID, targetId, ItemTagDto.ItemTagRMType.COMPOSITION, List.of(), List.of());
+        verify(controller, times(1)).getItemTag(SAMPLE_EHR_ID, targetId, ItemTagDto.ItemTagRMType.EHR_STATUS, List.of(), List.of());
         // @format:on
     }
 
@@ -261,10 +249,7 @@ class ItemTagControllerTest {
         ResponseEntity<List<ItemTagDto>> response = getItemTags(targetId, type, ids, keys);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(
-                "https://openehr.test.item-tag.com/rest/ehr/%s/%s/%s/item_tag"
-                        .formatted(SAMPLE_EHR_ID, type.name().toLowerCase(), targetId),
-                response.getHeaders().getFirst(HttpHeaders.LOCATION));
+        assertNull(response.getHeaders().getFirst(HttpHeaders.LOCATION));
 
         List<ItemTagDto> tags =
                 Objects.requireNonNull(response.getBody()).stream().toList();

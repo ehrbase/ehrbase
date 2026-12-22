@@ -18,7 +18,6 @@
 package org.ehrbase.rest.openehr;
 
 import com.nedap.archie.rm.composition.Composition;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
@@ -94,8 +93,9 @@ public class OpenehrTemplateController extends BaseController implements Templat
         String templateId = templateService.create(tpl);
 
         // initialize HTTP 201 Created body builder
-        ResponseEntity.BodyBuilder bodyBuilder =
-                templateResponseBuilder(HttpStatus.CREATED, templateId, MediaType.APPLICATION_XML);
+        ResponseEntity.BodyBuilder bodyBuilder = templateResponseBuilder(
+                        HttpStatus.CREATED, templateId, MediaType.APPLICATION_XML)
+                .location(createLocationUri(DEFINITION, TEMPLATE, ADL_1_4, templateId));
 
         // return either representation body or only the created response
         if (PreferReturn.of(prefer) == PreferReturn.REPRESENTATION) {
@@ -121,7 +121,6 @@ public class OpenehrTemplateController extends BaseController implements Templat
     public ResponseEntity<List<TemplateMetaDataDto>> getTemplatesClassic(
             @RequestHeader(value = ACCEPT, required = false) String accept) {
 
-        URI uri = createLocationUri(DEFINITION, TEMPLATE, ADL_1_4);
         MediaType mediaType = resolveContentType(accept, MediaType.APPLICATION_JSON, MediaType.APPLICATION_XML);
 
         List<TemplateMetaDataDto> templates = templateService.findAllTemplates().stream()
@@ -129,7 +128,7 @@ public class OpenehrTemplateController extends BaseController implements Templat
                 .toList();
 
         // returns 200 with all templates
-        return ResponseEntity.ok().location(uri).contentType(mediaType).body(templates);
+        return ResponseEntity.ok().contentType(mediaType).body(templates);
     }
 
     @GetMapping(
@@ -186,7 +185,6 @@ public class OpenehrTemplateController extends BaseController implements Templat
         Composition composition = templateService.buildExample(templateId);
 
         return ResponseEntity.ok()
-                .location(createLocationUri(DEFINITION, TEMPLATE, ADL_1_4, templateId, "example"))
                 .contentType(representation.mediaType)
                 .body(compositionService
                         .serialize(composition, representation.format)
@@ -209,7 +207,6 @@ public class OpenehrTemplateController extends BaseController implements Templat
         final String linkPrefix = "%s/%s".formatted(getContextPath(), "swagger-ui/index.html?urls.primaryName=1.%20openEHR%20API#");
 
         return ResponseEntity.ok()
-                .location(createLocationUri(DEFINITION, TEMPLATE, ADL_1_4, templateId, "webtemplate"))
                 .contentType(mediaType)
                 .header("Deprecated", "Mon, 03 Jun 2024 00:00:00 GMT")
                 // .headers("Sunset", "Tue, 31 Dec 2024 00:00:00 GMT"); <- could be used until we know it ;)
@@ -267,11 +264,7 @@ public class OpenehrTemplateController extends BaseController implements Templat
     private ResponseEntity.BodyBuilder templateResponseBuilder(
             HttpStatus status, String templateId, MediaType mediaType) {
 
-        URI uri = createLocationUri(DEFINITION, TEMPLATE, ADL_1_4, templateId);
-
-        // initialize HTTP 201 Created body builder
         return ResponseEntity.status(status)
-                .location(uri)
                 .contentType(mediaType)
                 .eTag("\"%s\"".formatted(templateId))
                 // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now

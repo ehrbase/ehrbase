@@ -324,7 +324,7 @@ class OpenehrEhrControllerTest {
     private static void assertEhrResponseData(ResponseEntity<Ehr> response, UUID ehrId, EhrStatus ehrStatus) {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getHeaders().get(HttpHeaders.LOCATION)).containsExactly(CONTEXT_PATH + "/ehr/" + ehrId);
+        assertThat(response.getHeaders().getLocation()).isNull();
 
         assertResponseDataBody(response, ehrId, ehrStatus);
     }

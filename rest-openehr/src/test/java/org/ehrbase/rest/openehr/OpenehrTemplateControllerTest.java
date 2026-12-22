@@ -86,8 +86,7 @@ class OpenehrTemplateControllerTest {
         var response = controller().getTemplatesClassic(accept);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().get(HttpHeaders.CONTENT_TYPE)).containsExactly(accept);
-        assertThat(response.getHeaders().get(HttpHeaders.LOCATION))
-                .containsExactly(CONTEXT_PATH + "/definition/template/adl1.4");
+        assertThat(response.getHeaders().getLocation()).isNull();
         assertThat(response.getBody())
                 .hasSize(1)
                 .allMatch(m -> m.getTemplateId().equals(SAMPLE_ID));
@@ -132,8 +131,7 @@ class OpenehrTemplateControllerTest {
         ResponseEntity<?> response = controller().getTemplateClassic(MediaType.APPLICATION_XML_VALUE, SAMPLE_ID);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().get(HttpHeaders.CONTENT_TYPE)).containsExactly("application/xml");
-        assertThat(response.getHeaders().get(HttpHeaders.LOCATION))
-                .containsExactly(CONTEXT_PATH + "/definition/template/adl1.4/" + SAMPLE_ID);
+        assertThat(response.getHeaders().getLocation()).isNull();
         assertThat(response.getBody()).isInstanceOf(String.class).isEqualTo(SAMPLE_OPT);
     }
 
@@ -144,8 +142,7 @@ class OpenehrTemplateControllerTest {
         ResponseEntity<?> response = controller().getTemplateClassic(accept, SAMPLE_ID);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().get(HttpHeaders.CONTENT_TYPE)).containsExactly(accept);
-        assertThat(response.getHeaders().get(HttpHeaders.LOCATION))
-                .containsExactly(CONTEXT_PATH + "/definition/template/adl1.4/" + SAMPLE_ID);
+        assertThat(response.getHeaders().getLocation()).isNull();
         assertThat(response.getBody()).isInstanceOf(WebTemplate.class).isEqualTo(SAMPLE_WEB_TEMPLATE);
     }
 
@@ -167,8 +164,7 @@ class OpenehrTemplateControllerTest {
         ResponseEntity<?> response = controller().getTemplateExample(accept, SAMPLE_ID, null);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().get(HttpHeaders.CONTENT_TYPE)).containsExactly(accept);
-        assertThat(response.getHeaders().get(HttpHeaders.LOCATION))
-                .containsExactly(CONTEXT_PATH + "/definition/template/adl1.4/" + SAMPLE_ID + "/example");
+        assertThat(response.getHeaders().getLocation()).isNull();
         assertThat(response.getBody()).isEqualTo("\"string\"");
     }
 
@@ -179,8 +175,7 @@ class OpenehrTemplateControllerTest {
         ResponseEntity<?> response = controller().getWebTemplate(accept, SAMPLE_ID);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().get(HttpHeaders.CONTENT_TYPE)).containsExactly(accept);
-        assertThat(response.getHeaders().get(HttpHeaders.LOCATION))
-                .containsExactly(CONTEXT_PATH + "/definition/template/adl1.4/" + SAMPLE_ID + "/webtemplate");
+        assertThat(response.getHeaders().getLocation()).isNull();
         assertThat(response.getHeaders().containsHeader("Deprecated")).isTrue();
         assertThat(response.getHeaders().containsHeader("Link")).isTrue();
         assertThat(response.getBody()).isInstanceOf(WebTemplate.class).isEqualTo(SAMPLE_WEB_TEMPLATE);
