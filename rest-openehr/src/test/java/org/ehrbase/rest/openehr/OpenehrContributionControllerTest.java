@@ -155,14 +155,14 @@ class OpenehrContributionControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().getLocation()).isNull();
-        assertThat(response.getHeaders().getETag()).isEqualTo("\"" + CONTRIBUTION_ID + "\"");
+        assertThat(response.getHeaders().getETag()).isEqualTo("W/\"" + CONTRIBUTION_ID + "\"");
     }
 
     private static void assertCommonHeaders(ResponseEntity<?> response, String preferenceApplied) {
         HttpHeaders headers = response.getHeaders();
         assertThat(headers.getLocation())
                 .hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/contribution/" + CONTRIBUTION_ID);
-        assertThat(headers.getETag()).isEqualTo("\"" + CONTRIBUTION_ID + "\"");
+        assertThat(headers.getETag()).isEqualTo("W/\"" + CONTRIBUTION_ID + "\"");
         assertThat(headers.getFirst(BaseController.PREFERENCE_APPLIED)).isEqualTo(preferenceApplied);
     }
 

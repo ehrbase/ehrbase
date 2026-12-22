@@ -251,6 +251,7 @@ class OpenehrEhrControllerTest {
         var response = creation.get();
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(response.getHeaders().get(HttpHeaders.LOCATION)).containsExactly(CONTEXT_PATH + "/ehr/" + ehrId);
+        assertThat(response.getHeaders().getETag()).isEqualTo("W/\"" + ehrId + "\"");
 
         var body = response.getBody();
         switch (expected) {
@@ -325,6 +326,7 @@ class OpenehrEhrControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().getLocation()).isNull();
+        assertThat(response.getHeaders().getETag()).isEqualTo("W/\"" + ehrId + "\"");
 
         assertResponseDataBody(response, ehrId, ehrStatus);
     }
