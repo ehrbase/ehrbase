@@ -12,8 +12,9 @@ jobs:
   maven-publish:
     name: Publish
     runs-on: ubuntu-latest
-    # Sanity check to ensure docker push only happen on dev/main/tag[v] refs
-    if: ${{ github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop' }} # || startsWith(github.ref, 'refs/heads/release/') }}
+    # Hotfix of an older version: it must not go through master, so it is published from its tag only.
+    # Tags do not trigger "Build & Test", it has to be started manually: gh workflow run build_and_test.yml --ref v2.36.1
+    if: ${{ github.ref == 'refs/tags/v2.36.1' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -25,7 +26,7 @@ jobs:
         run: git submodule update --init --recursive --remote
 
       - name: Setup - Maven Central
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           java-version: 25
           distribution: 'temurin'
@@ -49,7 +50,11 @@ jobs:
           fail-on-cache-miss: true # we run only with cached dependencies
 
       - name: Publish - Maven Central
-        run: mvn -B deploy -P release -DskipTests -DsdkSubmoduleBuild
+        # Maven 3.10+ binds server credentials to the origins of repositories with the same id. The id 'central' is
+        # bound to repo.maven.apache.org by the super POM, so restore id-only matching for central.sonatype.com.
+        # Uploads run one at a time: parallel PUTs to the central.sonatype.com snapshot repository get throttled with
+        # HTTP 429 (Too Many Requests), which fails the deploy.
+        run: mvn -B deploy -P release -DskipTests -DsdkSubmoduleBuild -Dmaven.repository.credentialScope=id -Daether.connector.basic.parallelPut=false
         env:
           CENTRAL_SONATYPE_USERNAME: ${{ secrets.CENTRAL_SONATYPE_USERNAME }}
           CENTRAL_SONATYPE_TOKEN: ${{ secrets.CENTRAL_SONATYPE_TOKEN }}
