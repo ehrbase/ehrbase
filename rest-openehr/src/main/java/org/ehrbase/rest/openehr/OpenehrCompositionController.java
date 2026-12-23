@@ -212,9 +212,11 @@ public class OpenehrCompositionController extends BaseController implements Comp
 
         registerRestContext(version.ehrId(), version.compositionId(), version.version(), templateId);
         String versionUid = versionUid(version.compositionId(), version.version());
+        HttpHeaders headers = compositionHeaders(versionUid);
+        headers.setLocation(uri);
         return preferResponse(
                 prefer,
-                compositionHeaders(versionUid, uri),
+                headers,
                 status,
                 HttpStatus.NO_CONTENT,
                 versionUid,
@@ -252,9 +254,7 @@ public class OpenehrCompositionController extends BaseController implements Comp
                             targetObjId.getCreatingSystemId().getValue(),
                             String.valueOf(nextVersion))
                     .getValue();
-            URI uri = createLocationUri(EHR, ehrId.toString(), COMPOSITION, deletedVersionUid);
 
-            responseHeaders.setLocation(uri);
             responseHeaders.setETag("\"" + deletedVersionUid + "\"");
             responseHeaders.setLastModified(ZonedDateTime.of(LocalDateTime.now(), ZoneId.systemDefault())
                     .toInstant()
@@ -327,10 +327,8 @@ public class OpenehrCompositionController extends BaseController implements Comp
             return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         }
 
-        URI uri = createLocationUri(EHR, ehrId.toString(), COMPOSITION, versionedObjectUid);
-
         InternalResponse<CompositionResponseData> respData =
-                buildCompositionResponseData(ehrId, compositionUid, version, responseRepresentation, uri);
+                buildCompositionResponseData(ehrId, compositionUid, version, responseRepresentation);
 
         return Optional.ofNullable(respData.getResponseData().getValue())
                 .map(body -> ResponseEntity.ok().headers(respData.getHeaders()).body(body))
@@ -354,13 +352,12 @@ public class OpenehrCompositionController extends BaseController implements Comp
      * @param version                version of the composition
      * @param responseRepresentation Response Content-Type and {@link org.ehrbase.openehr.sdk.response.dto.ehrscape.CompositionFormat}
      *                               the response should be delivered in, as given by request
-     * @param uri                    Location of resource
      * @return the composition data (the body of the response) and the headers
      */
     private InternalResponse<CompositionResponseData> buildCompositionResponseData(
-            UUID ehrId, UUID compositionId, int version, CompositionRepresentation responseRepresentation, URI uri) {
+            UUID ehrId, UUID compositionId, int version, CompositionRepresentation responseRepresentation) {
 
-        HttpHeaders respHeaders = compositionHeaders(versionUid(compositionId, version), uri);
+        HttpHeaders respHeaders = compositionHeaders(versionUid(compositionId, version));
 
         Composition composition = retrieveComposition(ehrId, compositionId, version);
         StructuredString ss = compositionService.serialize(composition, responseRepresentation.format);
@@ -371,9 +368,8 @@ public class OpenehrCompositionController extends BaseController implements Comp
         return new InternalResponse<>(new CompositionResponseData(ss.getValue(), ss.getFormat()), respHeaders);
     }
 
-    private static HttpHeaders compositionHeaders(String versionUid, URI uri) {
+    private static HttpHeaders compositionHeaders(String versionUid) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setLocation(uri);
         headers.setETag("\"" + versionUid + "\"");
         // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
         headers.setLastModified(123124442);

@@ -18,7 +18,6 @@
 package org.ehrbase.rest.openehr.experimental;
 
 import com.google.common.annotations.VisibleForTesting;
-import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -77,8 +76,7 @@ public class ItemTagController extends BaseController implements ItemTagApiSpeci
             @PathVariable(value = "versioned_object_uid") String versionedObjectUid,
             @RequestBody List<ItemTagDto> itemTags) {
 
-        return upsertItemTags(
-                prefer, ehrIdString, versionedObjectUid, ItemTagDto.ItemTagRMType.EHR_STATUS, EHR_STATUS, itemTags);
+        return upsertItemTags(prefer, ehrIdString, versionedObjectUid, ItemTagDto.ItemTagRMType.EHR_STATUS, itemTags);
     }
 
     @GetMapping(value = "/{ehr_id}/ehr_status/{versioned_object_uid}/item_tag")
@@ -89,7 +87,7 @@ public class ItemTagController extends BaseController implements ItemTagApiSpeci
             @RequestParam(value = "ids", required = false) List<String> ids,
             @RequestParam(value = "keys", required = false) List<String> keys) {
 
-        return getItemTag(ehrIdString, versionedObjectUid, ItemTagDto.ItemTagRMType.EHR_STATUS, EHR_STATUS, ids, keys);
+        return getItemTag(ehrIdString, versionedObjectUid, ItemTagDto.ItemTagRMType.EHR_STATUS, ids, keys);
     }
 
     @DeleteMapping(value = "/{ehr_id}/ehr_status/{versioned_object_uid}/item_tag")
@@ -114,8 +112,7 @@ public class ItemTagController extends BaseController implements ItemTagApiSpeci
             @PathVariable(value = "versioned_object_uid") String versionedObjectUid,
             @RequestBody List<ItemTagDto> itemTags) {
 
-        return upsertItemTags(
-                prefer, ehrIdString, versionedObjectUid, ItemTagDto.ItemTagRMType.COMPOSITION, COMPOSITION, itemTags);
+        return upsertItemTags(prefer, ehrIdString, versionedObjectUid, ItemTagDto.ItemTagRMType.COMPOSITION, itemTags);
     }
 
     @GetMapping(value = "/{ehr_id}/composition/{versioned_object_uid}/item_tag")
@@ -126,8 +123,7 @@ public class ItemTagController extends BaseController implements ItemTagApiSpeci
             @RequestParam(value = "ids", required = false) List<String> ids,
             @RequestParam(value = "keys", required = false) List<String> keys) {
 
-        return getItemTag(
-                ehrIdString, versionedObjectUid, ItemTagDto.ItemTagRMType.COMPOSITION, COMPOSITION, ids, keys);
+        return getItemTag(ehrIdString, versionedObjectUid, ItemTagDto.ItemTagRMType.COMPOSITION, ids, keys);
     }
 
     @DeleteMapping(value = "/{ehr_id}/composition/{versioned_object_uid}/item_tag")
@@ -148,7 +144,6 @@ public class ItemTagController extends BaseController implements ItemTagApiSpeci
             String ehrIdString,
             String versionedObjectUid,
             ItemTagRMType itemTagType,
-            String locationPart,
             List<ItemTagDto> itemTags) {
 
         // obtain path parameter
@@ -163,14 +158,11 @@ public class ItemTagController extends BaseController implements ItemTagApiSpeci
         // perform bulk creation and return based on preferred response type
         List<UUID> tagIds = itemTagService.bulkUpsert(ehrId, compositionUid, itemTagType, itemTags);
 
-        URI uri = createLocationUri(EHR, ehrId.toString(), locationPart, versionedObjectUid, "item_tag");
-        ResponseEntity.BodyBuilder bodyBuilder = ResponseEntity.ok().location(uri);
-
         if (PreferReturn.of(prefer) == PreferReturn.REPRESENTATION) {
             List<ItemTagDto> tags = itemTagService.findItemTag(ehrId, compositionUid, itemTagType, tagIds, List.of());
-            return bodyBuilder.body(tags);
+            return ResponseEntity.ok(tags);
         } else {
-            return bodyBuilder.body(tagIds);
+            return ResponseEntity.ok(tagIds);
         }
     }
 
@@ -179,7 +171,6 @@ public class ItemTagController extends BaseController implements ItemTagApiSpeci
             String ehrIdString,
             String versionedObjectUid,
             ItemTagRMType itemTagType,
-            String locationPart,
             List<String> ids,
             List<String> keys) {
 
@@ -193,8 +184,7 @@ public class ItemTagController extends BaseController implements ItemTagApiSpeci
 
         List<ItemTagDto> itemTags = itemTagService.findItemTag(ehrId, compositionUid, itemTagType, tagIDs, tagKeys);
 
-        URI uri = createLocationUri(EHR, ehrId.toString(), locationPart, versionedObjectUid, "item_tag");
-        return ResponseEntity.ok().location(uri).body(itemTags);
+        return ResponseEntity.ok(itemTags);
     }
 
     @VisibleForTesting

@@ -182,7 +182,8 @@ class OpenehrEhrStatusControllerTest {
                 .getEhrStatusAtVersion(ehrId, ehrStatusId, 42);
         ResponseEntity<EhrStatus> response = controller().getEhrStatusByVersionId(ehrId, versionId.getValue());
 
-        assertEhrStatusResponseData(response, ehrStatus, ehrId, versionId, "Tue, 16 Jul 2024 13:15:00 GMT");
+        assertEhrStatusResponseData(response, ehrStatus, versionId, "Tue, 16 Jul 2024 13:15:00 GMT");
+        assertThat(response.getHeaders().getLocation()).isNull();
     }
 
     @ParameterizedTest
@@ -216,17 +217,19 @@ class OpenehrEhrStatusControllerTest {
         var body = response.getBody();
         switch (expected) {
             case REPRESENTATION ->
-                assertEhrStatusResponseData(response, ehrStatus, ehrId, nextVersionId, "Tue, 16 Jul 2024 12:00:00 GMT");
+                assertEhrStatusResponseData(response, ehrStatus, nextVersionId, "Tue, 16 Jul 2024 12:00:00 GMT");
             case IDENTIFIER -> {
-                assertResponse(HttpStatus.OK, response, ehrId, nextVersionId, "Tue, 16 Jul 2024 12:00:00 GMT");
+                assertResponse(HttpStatus.OK, response, nextVersionId, "Tue, 16 Jul 2024 12:00:00 GMT");
                 assertThat(body).isEqualTo(new IdentifierResponse(nextVersionId.getValue()));
             }
             case MINIMAL -> {
-                assertResponse(HttpStatus.NO_CONTENT, response, ehrId, nextVersionId, "Tue, 16 Jul 2024 12:00:00 GMT");
+                assertResponse(HttpStatus.NO_CONTENT, response, nextVersionId, "Tue, 16 Jul 2024 12:00:00 GMT");
                 assertThat(body).isNull();
             }
         }
 
+        assertThat(response.getHeaders().getLocation())
+                .hasToString(CONTEXT_PATH + "/ehr/" + ehrId + "/ehr_status/" + nextVersionId.getValue());
         assertThat(response.getHeaders().getFirst(BaseController.PREFERENCE_APPLIED))
                 .isEqualTo(preferenceApplied);
     }
@@ -272,26 +275,24 @@ class OpenehrEhrStatusControllerTest {
                 .getEhrStatusAtVersion(ehrId, ehrStatusId, 12);
 
         ResponseEntity<EhrStatus> response = consumer.apply(ehrId, ehrStatus);
-        assertEhrStatusResponseData(response, ehrStatus, ehrId, versionId, "Tue, 16 Jul 2024 13:20:00 GMT");
+        assertEhrStatusResponseData(response, ehrStatus, versionId, "Tue, 16 Jul 2024 13:20:00 GMT");
+        assertThat(response.getHeaders().getLocation()).isNull();
     }
 
     private static void assertEhrStatusResponseData(
             ResponseEntity<?> response,
             EhrStatus expectedEhrStatusDto,
-            UUID ehrId,
             ObjectVersionId versionId,
             String lastModified) {
 
-        assertResponse(HttpStatus.OK, response, ehrId, versionId, lastModified);
+        assertResponse(HttpStatus.OK, response, versionId, lastModified);
         assertEhrStatusResponseDataBody(response, expectedEhrStatusDto, versionId);
     }
 
     private static void assertResponse(
-            HttpStatus status, ResponseEntity<?> response, UUID ehrId, ObjectVersionId versionId, String lastModified) {
+            HttpStatus status, ResponseEntity<?> response, ObjectVersionId versionId, String lastModified) {
 
         assertThat(response.getStatusCode()).isEqualTo(status);
-        assertThat(response.getHeaders().get(HttpHeaders.LOCATION))
-                .containsExactly(CONTEXT_PATH + "/ehr/" + ehrId + "/ehr_status/" + versionId.getValue());
         assertThat(response.getHeaders().get(HttpHeaders.ETAG))
                 .containsExactly("\"%s\"".formatted(versionId.getValue()));
         assertThat(response.getHeaders().get(HttpHeaders.LAST_MODIFIED)).containsExactly(lastModified);

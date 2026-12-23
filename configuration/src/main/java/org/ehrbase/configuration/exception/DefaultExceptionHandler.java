@@ -17,7 +17,6 @@
  */
 package org.ehrbase.configuration.exception;
 
-import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
 import org.ehrbase.api.exception.AqlFeatureNotImplementedException;
@@ -139,7 +138,6 @@ public class DefaultExceptionHandler {
         if (ex.getUrl() != null && ex.getCurrentVersionUid() != null) {
             headers = new HttpHeaders();
             headers.setETag("\"" + ex.getCurrentVersionUid() + "\"");
-            headers.setLocation(URI.create(ex.getUrl()));
         } else {
             headers = HttpHeaders.EMPTY;
         }
