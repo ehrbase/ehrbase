@@ -14,6 +14,9 @@ env:
   JAVA_VERSION: 25
   JAVA_DISTRIBUTION: 'temurin'
   UPLOAD_PERF_HTML_REPORTS: true
+  # integration-tests main as of the 2.36.0 release
+  INTEGRATION_TESTS_COMMIT: b4625fc28d6785c05adfd6db26339b4bb2272e06
+  INTEGRATION_TESTS_BASE_IMAGE: ehrbase/integration-tests@sha256:fa118067bf229f09e22101d750932114ab8ff3be0a9fad5f56d2778ec5dc25b3
 
 jobs:
 
@@ -228,6 +231,19 @@ jobs:
         run: |
           echo "EHRBASE_IMAGE=ehrbase/ehrbase:test" >> $GITHUB_ENV
           echo "JACOCO_RESULT_PATH=/app/coverage/jacoco-${{ matrix.test-suite.path }}-${{ matrix.test-suite.name }}.exec" >> $GITHUB_ENV
+          echo "EHRBASE_INTEGRATION_TEST_IMAGE=ehrbase/integration-tests:pinned" >> $GITHUB_ENV
+
+      # ehrbase/integration-tests:latest contains tests for features added after 2.36.0. Use the tests that
+      # 2.36.0 was released with, on top of an image that provides the (identical) python requirements.
+      - name: Docker - Build pinned Integration-Tests Image
+        run: |
+          docker build --tag ehrbase/integration-tests:pinned --file - \
+            "https://github.com/ehrbase/integration-tests.git#${INTEGRATION_TESTS_COMMIT}" <<EOF
+          FROM ${INTEGRATION_TESTS_BASE_IMAGE}
+          RUN rm -rf /integration-tests/tests
+          COPY --chmod=755 ./scripts/runRobotTest.sh /bin/runRobotTest
+          COPY ./tests /integration-tests/tests
+          EOF
 
       - name: Modify .env.ehrbase file
         run: |
