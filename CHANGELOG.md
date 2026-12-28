@@ -14,6 +14,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The HTTP firewall accepts request header values sent as UTF-8, and a request it rejects is answered with `400 Bad Request` instead of `500` [#1668](https://github.com/ehrbase/ehrbase/pull/1668)
 - The openEHR REST API no longer sends the `Location` response header when reading or deleting a resource, or when storing item tags [#1676](https://github.com/ehrbase/ehrbase/pull/1676)
 - `ETag` response headers are now weak (`W/"..."`), as of openEHR REST API 1.1.0 (breaking: clients must handle the `W/` prefix, see UPDATING.md) [#1677](https://github.com/ehrbase/ehrbase/pull/1677)
+- Introduced `ETag` header for  `412 Precondition Failed`, and `409 Conflict` when deleting an outdated version, and for reading VERSION_COMPOSITION and VERSIONED_EHR_STATUS [#1677](https://github.com/ehrbase/ehrbase/pull/1677)
  ### Fixed 
 - Concurrent updates with the same `If-Match` now return `412 Precondition Failed` instead of `500` for the update that loses, fixes [#1672](https://github.com/ehrbase/ehrbase/issues/1672)
 - A delete that races another update or delete of the same version now returns `409 Conflict` instead of `500`

@@ -76,7 +76,9 @@ public class OpenehrVersionedEhrStatusController extends BaseController implemen
 
         VersionedEhrStatus versionedEhrStatus = ehrService.getVersionedEhrStatus(ehrId);
 
-        return ResponseEntity.ok().body(versionedEhrStatus);
+        return ResponseEntity.ok()
+                .eTag(weakETag(versionedEhrStatus.getUid().getValue()))
+                .body(versionedEhrStatus);
     }
 
     @GetMapping(path = "/revision_history")
@@ -156,7 +158,9 @@ public class OpenehrVersionedEhrStatusController extends BaseController implemen
 
         initContext.accept(originalVersion.getUid());
 
-        return ResponseEntity.ok().body(originalVersion);
+        return ResponseEntity.ok()
+                .eTag(weakETag(originalVersion.getUid().getValue()))
+                .body(originalVersion);
     }
 
     private void createRestContext(UUID ehrId, Map<String, String> queryParams, String... pathSegments) {

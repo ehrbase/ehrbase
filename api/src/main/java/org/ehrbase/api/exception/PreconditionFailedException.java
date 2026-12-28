@@ -40,6 +40,11 @@ public class PreconditionFailedException extends RuntimeException {
         this.url = null;
     }
 
+    /// @param currentVersionUid the latest version of the resource, returned to the client in the `ETag` header
+    public PreconditionFailedException(String message, String currentVersionUid) {
+        this(message, currentVersionUid, null);
+    }
+
     public PreconditionFailedException(String message, String currentVersionUid, String url) {
         super(message);
 

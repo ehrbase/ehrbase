@@ -109,6 +109,7 @@ public class OpenehrVersionedCompositionController extends BaseController
         createRestContext(ehrId, versionedCompoUid, auditLocation);
 
         HttpHeaders respHeaders = new HttpHeaders();
+        respHeaders.setETag(weakETag(versionedCompositionDto.uid().getValue()));
         respHeaders.setContentType(resolveContentType(accept));
 
         return ResponseEntity.ok().headers(respHeaders).body(versionedCompositionDto);
@@ -239,6 +240,7 @@ public class OpenehrVersionedCompositionController extends BaseController
                                 .formatted(versionedObjectId, version)));
 
         HttpHeaders respHeaders = new HttpHeaders();
+        respHeaders.setETag(weakETag(compositionOriginalVersion.getUid().getValue()));
         respHeaders.setContentType(resolveContentType(accept));
 
         return ResponseEntity.ok().headers(respHeaders).body(compositionOriginalVersion);

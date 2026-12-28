@@ -20,6 +20,8 @@ package org.ehrbase.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -166,6 +168,27 @@ class DirectoryServiceTest {
                 .isInstanceOf(PreconditionFailedException.class)
                 .hasMessage("FOLDER uid %s does not match 1430745f-7bfb-4d82-800f-edd10cc107fe"
                         .formatted(folder.getUid().getValue()));
+    }
+
+    @Test
+    void updateFolderIfMatchOfOtherFolderReturnsCurrentVersion() {
+
+        Folder folder = folder("test");
+        folder.setUid(null);
+        Folder current = folder("current");
+        current.setUid(new ObjectVersionId(FOLDER_ID + "::test-system::3"));
+
+        doReturn(false).when(mockEhrFolderRepository).hasFolderInEhrForVoId(any(), any(), anyInt());
+        doReturn(true).when(mockEhrFolderRepository).hasFolderAtIndex(EHR_ID, 1);
+        doReturn(Optional.of(current)).when(mockEhrFolderRepository).findHead(EHR_ID, 1);
+
+        ObjectVersionId ifMatch = new ObjectVersionId("1430745f-7bfb-4d82-800f-edd10cc107fe::test-system::1");
+
+        DirectoryServiceImp service = service();
+        assertThatThrownBy(() -> service.update(EHR_ID, folder, ifMatch))
+                .isInstanceOf(PreconditionFailedException.class)
+                .extracting("currentVersionUid")
+                .isEqualTo(FOLDER_ID + "::test-system::3");
     }
 
     @Test

@@ -36,7 +36,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.ETag;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -114,7 +113,7 @@ public class EhrScapeExceptionHandler {
         HttpHeaders headers;
         if (ex.getUrl() != null && ex.getCurrentVersionUid() != null) {
             headers = new HttpHeaders();
-            headers.setETag(new ETag(ex.getCurrentVersionUid(), true).formattedTag());
+            headers.setETag("\"" + ex.getCurrentVersionUid() + "\"");
         } else {
             headers = HttpHeaders.EMPTY;
         }

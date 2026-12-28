@@ -185,8 +185,13 @@ public class DirectoryServiceImp implements InternalDirectoryService {
                 throw new PreconditionFailedException(
                         String.format("EHR with id %s does not contain a directory.", ehrId.toString()));
             }
+            String currentVersionUid = ehrFolderRepository
+                    .findHead(ehrId, EHR_DIRECTORY_FOLDER_IDX)
+                    .map(f -> f.getUid().getValue())
+                    .orElse(null);
             throw new PreconditionFailedException(
-                    String.format("EHR with id %s does not contain a directory with id %s", ehrId, uuid));
+                    String.format("EHR with id %s does not contain a directory with id %s", ehrId, uuid),
+                    currentVersionUid);
         }
 
         int version = LocatableUtils.uidVersion(ifMatches).orElseThrow();
