@@ -179,19 +179,9 @@ public class DirectoryServiceImp implements InternalDirectoryService {
         // validation
         ehrService.checkEhrExistsAndIsModifiable(ehrId);
 
-        if (!ehrFolderRepository.hasFolderInEhrForVoId(ehrId, uuid, EHR_DIRECTORY_FOLDER_IDX)) {
-            // perform a second check to provide a more detailed error message
-            if (!ehrFolderRepository.hasFolderAtIndex(ehrId, EHR_DIRECTORY_FOLDER_IDX)) {
-                throw new PreconditionFailedException(
-                        String.format("EHR with id %s does not contain a directory.", ehrId.toString()));
-            }
-            String currentVersionUid = ehrFolderRepository
-                    .findHead(ehrId, EHR_DIRECTORY_FOLDER_IDX)
-                    .map(f -> f.getUid().getValue())
-                    .orElse(null);
-            throw new PreconditionFailedException(
-                    String.format("EHR with id %s does not contain a directory with id %s", ehrId, uuid),
-                    currentVersionUid);
+        // whether ifMatches is the latest version of the directory is checked by the update itself
+        if (!ehrFolderRepository.hasFolderAtIndex(ehrId, EHR_DIRECTORY_FOLDER_IDX)) {
+            throw new PreconditionFailedException("EHR with id %s does not contain a directory.".formatted(ehrId));
         }
 
         int version = LocatableUtils.uidVersion(ifMatches).orElseThrow();
