@@ -125,7 +125,7 @@ public class OpenehrContributionController extends BaseController implements Con
 
     private HttpHeaders contributionHeaders(UUID contributionId) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setETag("\"" + contributionId + "\"");
+        headers.setETag(weakETag(contributionId.toString()));
         return headers;
     }
 

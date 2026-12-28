@@ -111,6 +111,7 @@ class PreferResponseContentNegotiationIT {
                 .andExpect(status().isCreated())
                 .andExpect(header().doesNotExist(BaseController.PREFERENCE_APPLIED))
                 .andExpect(header().string(HttpHeaders.LOCATION, "http://localhost/rest/openehr/v1/ehr/" + EHR_ID))
+                .andExpect(header().string(HttpHeaders.ETAG, "W/\"" + EHR_ID + "\""))
                 .andExpect(content().string(""));
     }
 

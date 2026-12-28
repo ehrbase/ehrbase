@@ -294,7 +294,7 @@ class OpenehrEhrStatusControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(status);
         assertThat(response.getHeaders().get(HttpHeaders.ETAG))
-                .containsExactly("\"%s\"".formatted(versionId.getValue()));
+                .containsExactly("W/\"%s\"".formatted(versionId.getValue()));
         assertThat(response.getHeaders().get(HttpHeaders.LAST_MODIFIED)).containsExactly(lastModified);
     }
 

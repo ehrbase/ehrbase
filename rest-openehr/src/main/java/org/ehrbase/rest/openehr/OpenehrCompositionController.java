@@ -255,7 +255,7 @@ public class OpenehrCompositionController extends BaseController implements Comp
                             String.valueOf(nextVersion))
                     .getValue();
 
-            responseHeaders.setETag("\"" + deletedVersionUid + "\"");
+            responseHeaders.setETag(weakETag(deletedVersionUid));
             responseHeaders.setLastModified(ZonedDateTime.of(LocalDateTime.now(), ZoneId.systemDefault())
                     .toInstant()
                     .toEpochMilli());
@@ -370,7 +370,7 @@ public class OpenehrCompositionController extends BaseController implements Comp
 
     private static HttpHeaders compositionHeaders(String versionUid) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setETag("\"" + versionUid + "\"");
+        headers.setETag(weakETag(versionUid));
         // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
         headers.setLastModified(123124442);
         return headers;

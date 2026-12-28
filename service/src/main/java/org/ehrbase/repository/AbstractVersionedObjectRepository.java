@@ -269,9 +269,13 @@ public abstract class AbstractVersionedObjectRepository<
         HR versionHead = versionHeads.getFirst();
         HR firstRecord = versionHead.into(tables.history());
 
-        if (firstRecord.get(HISTORY_PROTOTYPE.SYS_VERSION) != version) {
+        int headVersion = firstRecord.get(HISTORY_PROTOTYPE.SYS_VERSION);
+        if (headVersion != version) {
             // concurrent modification
-            throw new StateConflictException(NOT_MATCH_LATEST_VERSION);
+            throw new StateConflictException(
+                    NOT_MATCH_LATEST_VERSION,
+                    buildObjectVersionId(firstRecord.get(HISTORY_PROTOTYPE.VO_ID), headVersion, systemService)
+                            .getValue());
         }
 
         OffsetDateTime now = createCurrentTime(firstRecord.get(HISTORY_PROTOTYPE.SYS_PERIOD_LOWER));
@@ -876,17 +880,20 @@ public abstract class AbstractVersionedObjectRepository<
 
     protected void checkIsNextHeadVoId(UUID headVoid, int headVersion, UIDBasedId uid) {
 
-        // uuid mismatch
-        if (!Objects.equals(headVoid, extractUid(uid))) {
-            throw new PreconditionFailedException(NOT_MATCH_UID);
+        String mismatch;
+        if (!headVoid.equals(extractUid(uid))) {
+            mismatch = NOT_MATCH_UID;
+        } else if (!Objects.equals(systemService.getSystemId(), extractSystemId(uid))) {
+            mismatch = NOT_MATCH_SYSTEM_ID;
+        } else if ((headVersion + 1) != LocatableUtils.uidVersion(uid).orElseThrow()) {
+            // versions not consecutive
+            mismatch = NOT_MATCH_LATEST_VERSION;
+        } else {
+            return;
         }
-        // system id mismatch
-        if (!Objects.equals(systemService.getSystemId(), extractSystemId(uid))) {
-            throw new PreconditionFailedException(NOT_MATCH_SYSTEM_ID);
-        }
-        // versions not consecutive
-        if ((headVersion + 1) != LocatableUtils.uidVersion(uid).orElseThrow()) {
-            throw new PreconditionFailedException(NOT_MATCH_LATEST_VERSION);
-        }
+
+        throw new PreconditionFailedException(
+                mismatch,
+                buildObjectVersionId(headVoid, headVersion, systemService).getValue());
     }
 }

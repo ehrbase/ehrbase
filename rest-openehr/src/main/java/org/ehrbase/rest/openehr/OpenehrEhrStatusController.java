@@ -155,7 +155,7 @@ public class OpenehrEhrStatusController extends BaseController implements EhrSta
 
         ObjectVersionId versionId = originalVersion.getUid();
         HttpHeaders headers = new HttpHeaders();
-        headers.setETag("\"" + versionId.getValue() + "\"");
+        headers.setETag(weakETag(versionId.getValue()));
         headers.setLastModified(
                 lastModifiedValue(originalVersion.getCommitAudit().getTimeCommitted()));
         return headers;

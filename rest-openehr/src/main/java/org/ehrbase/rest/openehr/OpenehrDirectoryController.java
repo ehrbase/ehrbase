@@ -230,7 +230,7 @@ public class OpenehrDirectoryController extends BaseController implements Direct
         String versionUid = folderDto.getUid().toString();
 
         HttpHeaders headers = new HttpHeaders();
-        headers.setETag("\"" + versionUid + "\"");
+        headers.setETag(weakETag(versionUid));
         // TODO: Extract last modified from SysPeriod timestamp of fetched folder record
         headers.setLastModified(System.currentTimeMillis());
         return headers;

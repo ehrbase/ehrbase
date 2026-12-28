@@ -252,7 +252,7 @@ class OpenehrCompositionControllerTest {
 
     private static void assertCommonHeaders(ResponseEntity<?> response, int version, String preferenceApplied) {
         HttpHeaders headers = response.getHeaders();
-        assertThat(headers.getETag()).isEqualTo("\"" + versionUid(version) + "\"");
+        assertThat(headers.getETag()).isEqualTo("W/\"" + versionUid(version) + "\"");
         assertThat(headers.getFirst(BaseController.PREFERENCE_APPLIED)).isEqualTo(preferenceApplied);
     }
 
@@ -307,7 +307,7 @@ class OpenehrCompositionControllerTest {
         var response = spyController.deleteComposition(auditHeaders(), EHR_ID.toString(), VERSION_ID);
 
         String expectedDeletedUid = versionUid(2);
-        assertThat(response.getHeaders().getETag()).isEqualTo("\"" + expectedDeletedUid + "\"");
+        assertThat(response.getHeaders().getETag()).isEqualTo("W/\"" + expectedDeletedUid + "\"");
         assertThat(response.getHeaders().getLocation()).isNull();
     }
 

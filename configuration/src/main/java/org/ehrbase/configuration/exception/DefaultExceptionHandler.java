@@ -36,6 +36,7 @@ import org.ehrbase.openehr.sdk.serialisation.exception.UnmarshalException;
 import org.ehrbase.openehr.sdk.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.ETag;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -121,7 +122,8 @@ public class DefaultExceptionHandler {
     // 409
     @ExceptionHandler(StateConflictException.class)
     public ResponseEntity<Object> handleStateConflictException(StateConflictException ex) {
-        return handleExceptionInternal(ex, ex.getMessage(), HttpStatus.CONFLICT);
+        return handleExceptionInternal(
+                ex, ex.getMessage(), HttpStatus.CONFLICT, currentVersionHeaders(ex.getCurrentVersionUid()));
     }
 
     // 410
@@ -133,16 +135,18 @@ public class DefaultExceptionHandler {
     // 412
     @ExceptionHandler(PreconditionFailedException.class)
     public ResponseEntity<Object> handlePreconditionFailedException(PreconditionFailedException ex) {
+        return handleExceptionInternal(
+                ex, ex.getMessage(), HttpStatus.PRECONDITION_FAILED, currentVersionHeaders(ex.getCurrentVersionUid()));
+    }
 
-        HttpHeaders headers;
-        if (ex.getUrl() != null && ex.getCurrentVersionUid() != null) {
-            headers = new HttpHeaders();
-            headers.setETag("\"" + ex.getCurrentVersionUid() + "\"");
-        } else {
-            headers = HttpHeaders.EMPTY;
+    /// The `ETag` header with the latest version of the resource, if it is known.
+    private static HttpHeaders currentVersionHeaders(String currentVersionUid) {
+        if (currentVersionUid == null) {
+            return HttpHeaders.EMPTY;
         }
-
-        return handleExceptionInternal(ex, ex.getMessage(), HttpStatus.PRECONDITION_FAILED, headers);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setETag(new ETag(currentVersionUid, true).formattedTag());
+        return headers;
     }
 
     // 415

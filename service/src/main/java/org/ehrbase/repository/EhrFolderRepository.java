@@ -30,7 +30,6 @@ import com.nedap.archie.rm.support.identification.ObjectVersionId;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
@@ -395,24 +394,6 @@ public class EhrFolderRepository
         return context.fetchExists(headQuery.unionAll(historyQuery));
     }
 
-    public boolean hasFolderInEhrForVoId(UUID ehrId, UUID voId, int ehrFolderIdx) {
-
-        final Table<EhrFolderVersionRecord> versionTable = tables.versionHead();
-        final Table<EhrFolderVersionHistoryRecord> historyTable = tables.history();
-
-        var headQuery = context.selectOne()
-                .from(versionTable)
-                .where(folderInEhrWithVoIdCondition(ehrId, voId, ehrFolderIdx).apply(versionTable));
-
-        var historyQuery = context.selectOne()
-                .from(historyTable)
-                .where(folderInEhrWithVoIdCondition(ehrId, voId, ehrFolderIdx)
-                        .apply(historyTable)
-                        .and(historyTable.field(EHR_FOLDER_VERSION.SYS_VERSION).eq(1)));
-
-        return context.fetchExists(headQuery.unionAll(historyQuery));
-    }
-
     @Transactional
     public void adminDelete(UUID ehrId, Integer ehrFoldersIdx) {
         Table<EhrFolderVersionRecord> versionHead = tables.versionHead();
@@ -439,13 +420,6 @@ public class EhrFolderRepository
     private Function<Table<?>, Condition> singleFolderInEhrCondition(UUID ehrId, int folderIdx) {
         return table -> table.field(VERSION_PROTOTYPE.EHR_ID)
                 .eq(ehrId)
-                .and(table.field(EHR_FOLDER_VERSION.EHR_FOLDERS_IDX).eq(folderIdx));
-    }
-
-    private Function<Table<?>, Condition> folderInEhrWithVoIdCondition(UUID ehrId, UUID voId, int folderIdx) {
-        return table -> Objects.requireNonNull(table.field(VERSION_PROTOTYPE.EHR_ID))
-                .eq(ehrId)
-                .and(table.field(EHR_FOLDER_VERSION.VO_ID).eq(voId))
                 .and(table.field(EHR_FOLDER_VERSION.EHR_FOLDERS_IDX).eq(folderIdx));
     }
 }

@@ -149,7 +149,9 @@ public abstract class AbstractVersionedObjectRepositoryUpdateTest<
 
         assertThatThrownBy(() -> callUpdate(repository, EHR_ID, versionedObject))
                 .isInstanceOf(PreconditionFailedException.class)
-                .hasMessage("If-Match version_uid does not match uid");
+                .hasMessage("If-Match version_uid does not match uid")
+                .extracting("currentVersionUid")
+                .isEqualTo("fb97d05e-612a-42f1-888f-6e2ffa7f3290::" + SYSTEM_ID + "::1");
     }
 
     @Test
@@ -163,7 +165,9 @@ public abstract class AbstractVersionedObjectRepositoryUpdateTest<
 
         assertThatThrownBy(() -> callUpdate(repository, EHR_ID, versionedObject))
                 .isInstanceOf(PreconditionFailedException.class)
-                .hasMessage("If-Match version_uid does not match system id");
+                .hasMessage("If-Match version_uid does not match system id")
+                .extracting("currentVersionUid")
+                .isEqualTo(objectVersionId(1).getValue());
     }
 
     @ParameterizedTest
@@ -180,7 +184,9 @@ public abstract class AbstractVersionedObjectRepositoryUpdateTest<
 
         assertThatThrownBy(() -> callUpdate(repository, EHR_ID, versionedObject))
                 .isInstanceOf(PreconditionFailedException.class)
-                .hasMessage("If-Match version_uid does not match latest version");
+                .hasMessage("If-Match version_uid does not match latest version")
+                .extracting("currentVersionUid")
+                .isEqualTo(objectVersionId(1).getValue());
     }
 
     @Test
@@ -203,6 +209,22 @@ public abstract class AbstractVersionedObjectRepositoryUpdateTest<
                 .isInstanceOf(PreconditionFailedException.class)
                 .hasMessage("If-Match version_uid does not match latest version")
                 .hasCauseInstanceOf(DuplicateKeyException.class);
+    }
+
+    @Test
+    void deleteErrorVersionMismatch() {
+
+        VH versionRecord = versionRecord(r -> {
+            r.set(AbstractVersionedObjectRepository.VERSION_PROTOTYPE.SYS_VERSION, 3);
+        });
+
+        doReturn(mockResult(versionRecord)).when(repository).findVersionHeadRecords(any());
+
+        assertThatThrownBy(() -> repository.delete(EHR_ID, t -> DSL.noCondition(), 1, null, null, "not found"))
+                .isInstanceOf(StateConflictException.class)
+                .hasMessage("If-Match version_uid does not match latest version")
+                .extracting("currentVersionUid")
+                .isEqualTo(objectVersionId(3).getValue());
     }
 
     @Test

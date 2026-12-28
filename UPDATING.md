@@ -21,6 +21,11 @@ It is no longer part of the responses when:
 Clients that took the version identifier from `Location` must use the `ETag` header instead. It contains the
 `version_uid` for EHR_STATUS, compositions and directories, including the version created by deleting a composition.
 
+### Weak `ETag` response headers
+
+`ETag` response headers are now weak (`W/"..."`), as of openEHR REST API 1.1.0. `If-Match` still rejects weak values with
+`400 Bad Request`, so clients that reuse the received `ETag` there must strip the `W/` prefix first.
+
 ## EHRbase 2.39.0
 
 ### Artifacts no longer on Maven Central

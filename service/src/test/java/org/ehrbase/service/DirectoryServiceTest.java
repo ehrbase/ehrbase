@@ -128,7 +128,6 @@ class DirectoryServiceTest {
 
         doReturn(Optional.of(folder)).when(mockEhrFolderRepository).findHead(EHR_ID, 1);
         doReturn(true).when(mockEhrFolderRepository).hasFolderAtIndex(EHR_ID, 1);
-        doReturn(true).when(mockEhrFolderRepository).hasFolderInEhrForVoId(EHR_ID, UUID.fromString(FOLDER_ID), 1);
 
         Folder updated = service().update(EHR_ID, folder, new ObjectVersionId(FOLDER_ID, "test-system", "42"));
         assertThat(updated).isSameAs(folder);
@@ -145,7 +144,6 @@ class DirectoryServiceTest {
 
         doReturn(Optional.of(folder)).when(mockEhrFolderRepository).findHead(EHR_ID, 1);
         doReturn(true).when(mockEhrFolderRepository).hasFolderAtIndex(EHR_ID, 1);
-        doReturn(true).when(mockEhrFolderRepository).hasFolderInEhrForVoId(EHR_ID, UUID.fromString(FOLDER_ID), 1);
 
         Folder updated = service().update(EHR_ID, folder, new ObjectVersionId(FOLDER_ID, "test-system", "42"));
         assertThat(updated).isSameAs(folder);
@@ -166,6 +164,19 @@ class DirectoryServiceTest {
                 .isInstanceOf(PreconditionFailedException.class)
                 .hasMessage("FOLDER uid %s does not match 1430745f-7bfb-4d82-800f-edd10cc107fe"
                         .formatted(folder.getUid().getValue()));
+    }
+
+    @Test
+    void updateFolderWithoutDirectory() {
+
+        Folder folder = folder("test");
+        ObjectVersionId ifMatch = new ObjectVersionId(FOLDER_ID + "::test-system::1");
+        doReturn(false).when(mockEhrFolderRepository).hasFolderAtIndex(EHR_ID, 1);
+
+        DirectoryServiceImp service = service();
+        assertThatThrownBy(() -> service.update(EHR_ID, folder, ifMatch))
+                .isInstanceOf(PreconditionFailedException.class)
+                .hasMessage("EHR with id %s does not contain a directory.".formatted(EHR_ID));
     }
 
     @Test

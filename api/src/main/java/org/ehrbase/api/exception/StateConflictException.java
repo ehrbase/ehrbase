@@ -24,11 +24,28 @@ package org.ehrbase.api.exception;
  */
 public class StateConflictException extends RuntimeException {
 
+    private final String currentVersionUid;
+
     public StateConflictException(String message) {
         super(message);
+
+        this.currentVersionUid = null;
     }
 
     public StateConflictException(String message, Throwable cause) {
         super(message, cause);
+
+        this.currentVersionUid = null;
+    }
+
+    /// @param currentVersionUid the latest version of the resource, returned to the client in the `ETag` header
+    public StateConflictException(String message, String currentVersionUid) {
+        super(message);
+
+        this.currentVersionUid = currentVersionUid;
+    }
+
+    public String getCurrentVersionUid() {
+        return currentVersionUid;
     }
 }

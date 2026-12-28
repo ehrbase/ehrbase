@@ -98,6 +98,8 @@ class OpenehrVersionedEhrStatusControllerTest {
         ResponseEntity<VersionedEhrStatus> response = controller().retrieveVersionedEhrStatusByEhr(ehrId.toString());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getETag())
+                .isEqualTo("W/\"" + versionedObject.getUid().getValue() + "\"");
 
         VersionedEhrStatus body = response.getBody();
         assertThat(body).isNotNull();
@@ -211,6 +213,7 @@ class OpenehrVersionedEhrStatusControllerTest {
         ResponseEntity<OriginalVersion<EhrStatus>> response = invocation.apply(ehrId, originalVersion);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getETag()).isEqualTo("W/\"" + objectVersionId.getValue() + "\"");
 
         OriginalVersion<EhrStatus> body = response.getBody();
         assertThat(body).isNotNull();
