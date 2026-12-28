@@ -68,12 +68,28 @@ jobs:
       - name: Sonar - Analyze
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          PR_KEY: ${{ github.event.workflow_run.pull_requests[0].number }}
+          PR_BRANCH: ${{ github.event.workflow_run.pull_requests[0].head.ref }}
+          PR_BASE: ${{ github.event.workflow_run.pull_requests[0].base.ref }}
         run: |
+          # Without an explicit target, Sonar stores the analysis as develop, the baseline all pull requests are compared to.
+          # Builds of develop must not use pull_requests[0]: GitHub lists old, merged pull requests there.
+          if [[ "$EVENT" != "pull_request" && "$HEAD_BRANCH" =~ ^(develop|master)$ ]]; then
+            target=("-Dsonar.branch.name=$HEAD_BRANCH")
+          elif [[ -n "$PR_KEY" ]]; then
+            target=("-Dsonar.pullrequest.key=$PR_KEY" "-Dsonar.pullrequest.branch=$PR_BRANCH" "-Dsonar.pullrequest.base=$PR_BASE")
+          elif [[ "$EVENT" == "pull_request" ]]; then
+            echo "::warning::No open pull request found for $HEAD_BRANCH, skipping the Sonar analysis"
+            exit 0
+          else
+            target=("-Dsonar.branch.name=$HEAD_BRANCH") # release branch or tag
+          fi
+
           mvn --batch-mode -DskipTests -DsdkSubmoduleBuild compile sonar:sonar \
+            "${target[@]}" \
             -Dsonar.scm.revision=${{ github.event.workflow_run.head_sha }} \
-            -Dsonar.pullrequest.key=${{ github.event.workflow_run.pull_requests[0].number }} \
-            -Dsonar.pullrequest.branch=${{ github.event.workflow_run.pull_requests[0].head.ref }} \
-            -Dsonar.pullrequest.base=${{ github.event.workflow_run.pull_requests[0].base.ref }} \
             -Dsonar.host.url=https://sonarcloud.io \
             -Dsonar.organization=ehrbase \
             -Dsonar.projectKey=ehrbase_ehrbase \
