@@ -17,7 +17,6 @@
  */
 package org.ehrbase.rest.ehrscape;
 
-import java.net.URI;
 import java.nio.file.AccessDeniedException;
 import java.util.HashMap;
 import java.util.Map;
@@ -115,7 +114,6 @@ public class EhrScapeExceptionHandler {
         if (ex.getUrl() != null && ex.getCurrentVersionUid() != null) {
             headers = new HttpHeaders();
             headers.setETag("\"" + ex.getCurrentVersionUid() + "\"");
-            headers.setLocation(URI.create(ex.getUrl()));
         } else {
             headers = HttpHeaders.EMPTY;
         }

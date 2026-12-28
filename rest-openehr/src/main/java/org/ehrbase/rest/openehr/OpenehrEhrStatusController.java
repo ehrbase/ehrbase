@@ -137,9 +137,12 @@ public class OpenehrEhrStatusController extends BaseController implements EhrSta
         // load status
         OriginalVersion<EhrStatus> originalVersion = ehrStatusVersion(ehrId, ehrStatusId, version);
 
+        HttpHeaders responseHeaders = ehrStatusHeaders(ehrId, originalVersion);
+        responseHeaders.setLocation(createLocationUri(
+                EHR, ehrId.toString(), EHR_STATUS, originalVersion.getUid().getValue()));
         return preferResponse(
                 prefer,
-                ehrStatusHeaders(ehrId, originalVersion),
+                responseHeaders,
                 HttpStatus.OK,
                 HttpStatus.NO_CONTENT,
                 originalVersion.getUid().getValue(),
@@ -152,7 +155,6 @@ public class OpenehrEhrStatusController extends BaseController implements EhrSta
 
         ObjectVersionId versionId = originalVersion.getUid();
         HttpHeaders headers = new HttpHeaders();
-        headers.setLocation(createLocationUri(EHR, ehrId.toString(), EHR_STATUS, versionId.getValue()));
         headers.setETag("\"" + versionId.getValue() + "\"");
         headers.setLastModified(
                 lastModifiedValue(originalVersion.getCommitAudit().getTimeCommitted()));

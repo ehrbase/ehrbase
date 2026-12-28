@@ -136,7 +136,7 @@ class OpenehrCompositionControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(response.getBody()).isEqualTo(new IdentifierResponse(versionUid(1)));
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType(expectedContentType));
-        assertCommonHeaders(response, 1, RETURN_IDENTIFIER);
+        assertWrittenHeaders(response, 1, RETURN_IDENTIFIER);
         verifyNoRetrieve();
     }
 
@@ -150,7 +150,7 @@ class OpenehrCompositionControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(response.getBody()).isNull();
-        assertCommonHeaders(response, 1, expectedPreferenceApplied);
+        assertWrittenHeaders(response, 1, expectedPreferenceApplied);
         verifyNoRetrieve();
     }
 
@@ -171,7 +171,7 @@ class OpenehrCompositionControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(response.getBody()).isEqualTo(BODY);
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType(accept));
-        assertCommonHeaders(response, 1, PreferReturn.REPRESENTATION.headerValue());
+        assertWrittenHeaders(response, 1, PreferReturn.REPRESENTATION.headerValue());
     }
 
     @ParameterizedTest
@@ -189,7 +189,7 @@ class OpenehrCompositionControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isEqualTo(new IdentifierResponse(versionUid(2)));
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType(expectedContentType));
-        assertCommonHeaders(response, 2, RETURN_IDENTIFIER);
+        assertWrittenHeaders(response, 2, RETURN_IDENTIFIER);
         verifyNoRetrieve();
     }
 
@@ -203,7 +203,7 @@ class OpenehrCompositionControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(response.getBody()).isNull();
-        assertCommonHeaders(response, 2, expectedPreferenceApplied);
+        assertWrittenHeaders(response, 2, expectedPreferenceApplied);
         verifyNoRetrieve();
     }
 
@@ -224,7 +224,7 @@ class OpenehrCompositionControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isEqualTo(BODY);
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType(accept));
-        assertCommonHeaders(response, 2, PreferReturn.REPRESENTATION.headerValue());
+        assertWrittenHeaders(response, 2, PreferReturn.REPRESENTATION.headerValue());
     }
 
     private void mockRetrieve(int version, CompositionFormat format) {
@@ -244,10 +244,14 @@ class OpenehrCompositionControllerTest {
         return "%s::%s::%d".formatted(COMPOSITION_ID, SYSTEM_ID, version);
     }
 
+    private static void assertWrittenHeaders(ResponseEntity<?> response, int version, String preferenceApplied) {
+        assertThat(response.getHeaders().getLocation())
+                .hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/composition/" + COMPOSITION_ID);
+        assertCommonHeaders(response, version, preferenceApplied);
+    }
+
     private static void assertCommonHeaders(ResponseEntity<?> response, int version, String preferenceApplied) {
         HttpHeaders headers = response.getHeaders();
-        assertThat(headers.getLocation())
-                .hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/composition/" + COMPOSITION_ID);
         assertThat(headers.getETag()).isEqualTo("\"" + versionUid(version) + "\"");
         assertThat(headers.getFirst(BaseController.PREFERENCE_APPLIED)).isEqualTo(preferenceApplied);
     }
@@ -298,14 +302,27 @@ class OpenehrCompositionControllerTest {
     }
 
     @Test
-    void deleteCompositionReturnsNextVersionInETagAndLocation() {
+    void deleteCompositionReturnsNextVersionInETag() {
 
         var response = spyController.deleteComposition(auditHeaders(), EHR_ID.toString(), VERSION_ID);
 
         String expectedDeletedUid = versionUid(2);
         assertThat(response.getHeaders().getETag()).isEqualTo("\"" + expectedDeletedUid + "\"");
-        assertThat(response.getHeaders().getLocation())
-                .hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/composition/" + expectedDeletedUid);
+        assertThat(response.getHeaders().getLocation()).isNull();
+    }
+
+    @Test
+    void getCompositionReturnsETagWithoutLocation() {
+
+        mockRetrieve(1, CompositionFormat.JSON);
+
+        ResponseEntity<?> response = spyController.getComposition(
+                MediaType.APPLICATION_JSON_VALUE, EHR_ID.toString(), VERSION_ID, null, null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(BODY);
+        assertThat(response.getHeaders().getLocation()).isNull();
+        assertCommonHeaders(response, 1, null);
     }
 
     /// Answers the service call with `result` and remembers the bound `CommitAuditHeaders.SENT`.

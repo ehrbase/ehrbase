@@ -107,9 +107,11 @@ public class OpenehrEhrController extends BaseController implements EhrApiSpecif
     }
 
     private ResponseEntity<?> createdResponse(UUID ehrId, String prefer) {
+        HttpHeaders headers = ehrHeaders(ehrId);
+        headers.setLocation(createLocationUri(EHR, ehrId.toString()));
         return preferResponse(
                 prefer,
-                ehrHeaders(ehrId),
+                headers,
                 HttpStatus.CREATED,
                 HttpStatus.CREATED,
                 ehrId.toString(),
@@ -152,7 +154,6 @@ public class OpenehrEhrController extends BaseController implements EhrApiSpecif
     private HttpHeaders ehrHeaders(UUID ehrId) {
 
         HttpHeaders headers = new HttpHeaders();
-        headers.setLocation(createLocationUri(EHR, ehrId.toString()));
         headers.setETag("\"%s\"".formatted(ehrId.toString()));
         // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
         headers.setLastModified(123124442);

@@ -87,9 +87,11 @@ public class OpenehrContributionController extends BaseController implements Con
 
         createRestContext(ehrId, contributionId);
 
+        HttpHeaders headers = contributionHeaders(contributionId);
+        headers.setLocation(createLocationUri(EHR, ehrId.toString(), CONTRIBUTION, contributionId.toString()));
         return preferResponse(
                 prefer,
-                contributionHeaders(ehrId, contributionId),
+                headers,
                 HttpStatus.CREATED,
                 HttpStatus.NO_CONTENT,
                 contributionId.toString(),
@@ -109,7 +111,7 @@ public class OpenehrContributionController extends BaseController implements Con
         UUID ehrId = getEhrUuid(ehrIdString);
         UUID contributionUid = getContributionVersionedObjectUidString(contributionUidString);
 
-        HttpHeaders headers = contributionHeaders(ehrId, contributionUid);
+        HttpHeaders headers = contributionHeaders(contributionUid);
         // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
         headers.setLastModified(123124442);
         headers.setContentType(resolveContentType(accept));
@@ -121,9 +123,8 @@ public class OpenehrContributionController extends BaseController implements Con
         return ResponseEntity.ok().headers(headers).body(contribution);
     }
 
-    private HttpHeaders contributionHeaders(UUID ehrId, UUID contributionId) {
+    private HttpHeaders contributionHeaders(UUID contributionId) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setLocation(createLocationUri(EHR, ehrId.toString(), CONTRIBUTION, contributionId.toString()));
         headers.setETag("\"" + contributionId + "\"");
         return headers;
     }

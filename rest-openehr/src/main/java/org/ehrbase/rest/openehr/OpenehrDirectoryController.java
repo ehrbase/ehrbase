@@ -206,9 +206,12 @@ public class OpenehrDirectoryController extends BaseController implements Direct
     private ResponseEntity<?> writeResponse(
             String prefer, MediaType responseType, Folder folderDto, UUID ehrId, HttpStatus status) {
         createRestContext(ehrId, folderDto.getUid().toString());
+        HttpHeaders headers = directoryHeaders(folderDto);
+        headers.setLocation(createLocationUri(
+                EHR, ehrId.toString(), DIRECTORY, folderDto.getUid().toString()));
         return preferResponse(
                 prefer,
-                directoryHeaders(folderDto, ehrId),
+                headers,
                 status,
                 HttpStatus.NO_CONTENT,
                 folderDto.getUid().getValue(),
@@ -218,17 +221,16 @@ public class OpenehrDirectoryController extends BaseController implements Direct
 
     private ResponseEntity<Folder> folderResponse(String accept, Folder folderDto, UUID ehrId) {
         createRestContext(ehrId, folderDto.getUid().toString());
-        HttpHeaders headers = directoryHeaders(folderDto, ehrId);
+        HttpHeaders headers = directoryHeaders(folderDto);
         headers.setContentType(resolveContentType(accept));
         return ResponseEntity.ok().headers(headers).body(folderDto);
     }
 
-    private HttpHeaders directoryHeaders(Folder folderDto, UUID ehrId) {
+    private HttpHeaders directoryHeaders(Folder folderDto) {
         String versionUid = folderDto.getUid().toString();
 
         HttpHeaders headers = new HttpHeaders();
         headers.setETag("\"" + versionUid + "\"");
-        headers.setLocation(createLocationUri(EHR, ehrId.toString(), DIRECTORY, versionUid));
         // TODO: Extract last modified from SysPeriod timestamp of fetched folder record
         headers.setLastModified(System.currentTimeMillis());
         return headers;

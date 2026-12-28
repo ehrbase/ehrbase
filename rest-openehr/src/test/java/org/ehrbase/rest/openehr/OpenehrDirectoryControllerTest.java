@@ -33,6 +33,7 @@ import static org.mockito.Mockito.verify;
 import com.nedap.archie.rm.datavalues.DvText;
 import com.nedap.archie.rm.directory.Folder;
 import com.nedap.archie.rm.support.identification.ObjectVersionId;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.ehrbase.api.audit.CommitAuditHeaders;
@@ -126,7 +127,7 @@ class OpenehrDirectoryControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(response.getBody()).isEqualTo(new IdentifierResponse(CREATED_VERSION));
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType(expectedContentType));
-        assertCommonHeaders(response, CREATED_VERSION, RETURN_IDENTIFIER);
+        assertWrittenHeaders(response, CREATED_VERSION, RETURN_IDENTIFIER);
     }
 
     @ParameterizedTest
@@ -138,7 +139,7 @@ class OpenehrDirectoryControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isEqualTo(new IdentifierResponse(UPDATED_VERSION));
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType(expectedContentType));
-        assertCommonHeaders(response, UPDATED_VERSION, RETURN_IDENTIFIER);
+        assertWrittenHeaders(response, UPDATED_VERSION, RETURN_IDENTIFIER);
     }
 
     @ParameterizedTest
@@ -151,12 +152,12 @@ class OpenehrDirectoryControllerTest {
         ResponseEntity<?> created = create(MediaType.APPLICATION_JSON_VALUE, prefer);
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(created.getBody()).isNull();
-        assertCommonHeaders(created, CREATED_VERSION, expectedApplied);
+        assertWrittenHeaders(created, CREATED_VERSION, expectedApplied);
 
         ResponseEntity<?> updated = update(MediaType.APPLICATION_JSON_VALUE, prefer);
         assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(updated.getBody()).isNull();
-        assertCommonHeaders(updated, UPDATED_VERSION, expectedApplied);
+        assertWrittenHeaders(updated, UPDATED_VERSION, expectedApplied);
     }
 
     @ParameterizedTest
@@ -168,14 +169,14 @@ class OpenehrDirectoryControllerTest {
         assertThat(created.getBody())
                 .isInstanceOfSatisfying(
                         Folder.class, f -> assertThat(f.getUid().getValue()).isEqualTo(CREATED_VERSION));
-        assertCommonHeaders(created, CREATED_VERSION, PreferReturn.REPRESENTATION.headerValue());
+        assertWrittenHeaders(created, CREATED_VERSION, PreferReturn.REPRESENTATION.headerValue());
 
         ResponseEntity<?> updated = update(MediaType.APPLICATION_JSON_VALUE, prefer);
         assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(updated.getBody())
                 .isInstanceOfSatisfying(
                         Folder.class, f -> assertThat(f.getUid().getValue()).isEqualTo(UPDATED_VERSION));
-        assertCommonHeaders(updated, UPDATED_VERSION, PreferReturn.REPRESENTATION.headerValue());
+        assertWrittenHeaders(updated, UPDATED_VERSION, PreferReturn.REPRESENTATION.headerValue());
     }
 
     @ParameterizedTest
@@ -188,9 +189,45 @@ class OpenehrDirectoryControllerTest {
         verify(mockDirectoryService, never()).update(any(), any(), any());
     }
 
+    @Test
+    void getFolderByVersionUidReturnsETagWithoutLocation() {
+
+        ObjectVersionId versionUid = new ObjectVersionId(CREATED_VERSION);
+        doReturn(Optional.of(folder(CREATED_VERSION)))
+                .when(mockDirectoryService)
+                .get(EHR_ID, versionUid, null);
+
+        ResponseEntity<Folder> response =
+                spyController.getFolderInDirectory(EHR_ID, versionUid, null, MediaType.APPLICATION_JSON_VALUE);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getLocation()).isNull();
+        assertCommonHeaders(response, CREATED_VERSION, null);
+    }
+
+    @Test
+    void getFolderByTimeReturnsETagWithoutLocation() {
+
+        doReturn(Optional.of(folder(CREATED_VERSION)))
+                .when(mockDirectoryService)
+                .get(EHR_ID, null, null);
+
+        ResponseEntity<Folder> response =
+                spyController.getFolderInDirectoryVersionAtTime(EHR_ID, null, null, MediaType.APPLICATION_JSON_VALUE);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getLocation()).isNull();
+        assertCommonHeaders(response, CREATED_VERSION, null);
+    }
+
+    private static void assertWrittenHeaders(ResponseEntity<?> response, String versionUid, String preferenceApplied) {
+        assertThat(response.getHeaders().getLocation())
+                .hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/directory/" + versionUid);
+        assertCommonHeaders(response, versionUid, preferenceApplied);
+    }
+
     private static void assertCommonHeaders(ResponseEntity<?> response, String versionUid, String preferenceApplied) {
         HttpHeaders headers = response.getHeaders();
-        assertThat(headers.getLocation()).hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/directory/" + versionUid);
         assertThat(headers.getETag()).isEqualTo("\"" + versionUid + "\"");
         assertThat(headers.getFirst(BaseController.PREFERENCE_APPLIED)).isEqualTo(preferenceApplied);
     }

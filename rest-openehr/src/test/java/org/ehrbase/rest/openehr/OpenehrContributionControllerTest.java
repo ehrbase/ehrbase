@@ -147,6 +147,17 @@ class OpenehrContributionControllerTest {
         assertCommonHeaders(response, "return=minimal");
     }
 
+    @Test
+    void getContributionReturnsETagWithoutLocation() {
+
+        ResponseEntity<Contribution> response =
+                spyController.getContribution(null, null, null, EHR_ID.toString(), CONTRIBUTION_ID.toString());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getLocation()).isNull();
+        assertThat(response.getHeaders().getETag()).isEqualTo("\"" + CONTRIBUTION_ID + "\"");
+    }
+
     private static void assertCommonHeaders(ResponseEntity<?> response, String preferenceApplied) {
         HttpHeaders headers = response.getHeaders();
         assertThat(headers.getLocation())
