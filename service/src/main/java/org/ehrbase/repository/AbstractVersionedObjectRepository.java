@@ -881,7 +881,7 @@ public abstract class AbstractVersionedObjectRepository<
     protected void checkIsNextHeadVoId(UUID headVoid, int headVersion, UIDBasedId uid) {
 
         String mismatch;
-        if (!Objects.equals(headVoid, extractUid(uid))) {
+        if (!headVoid.equals(extractUid(uid))) {
             mismatch = NOT_MATCH_UID;
         } else if (!Objects.equals(systemService.getSystemId(), extractSystemId(uid))) {
             mismatch = NOT_MATCH_SYSTEM_ID;
