@@ -10,6 +10,17 @@ The property `ehrbase.validation.validate-audit-system-id` (default `true`) enfo
 audit, in the `openehr-audit-details` header or in a contribution, matches the system id of the server; any other value
 is rejected with `400 Bad Request`. Set it to `false` to ignore the sent value, as before.
 
+### `Location` response header
+
+Following the openEHR REST API 1.1.0, the `Location` header is now only sent when a resource is created or updated.
+It is no longer part of the responses when:
+- reading an EHR, EHR_STATUS, composition, directory, contribution or template
+- deleting a composition
+- reading or storing item tags
+
+Clients that took the version identifier from `Location` must use the `ETag` header instead. It contains the
+`version_uid` for EHR_STATUS, compositions and directories, including the version created by deleting a composition.
+
 ## EHRbase 2.39.0
 
 ### Artifacts no longer on Maven Central
