@@ -27,9 +27,6 @@ import com.nedap.archie.rm.support.identification.ObjectId;
 import com.nedap.archie.rm.support.identification.ObjectVersionId;
 import jakarta.annotation.Nullable;
 import java.net.URI;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -256,9 +253,6 @@ public class OpenehrCompositionController extends BaseController implements Comp
                     .getValue();
 
             responseHeaders.setETag(weakETag(deletedVersionUid));
-            responseHeaders.setLastModified(ZonedDateTime.of(LocalDateTime.now(), ZoneId.systemDefault())
-                    .toInstant()
-                    .toEpochMilli());
 
             UUID compositionUid = UUID.fromString(targetObjId.getObjectId().getValue());
 
@@ -329,6 +323,9 @@ public class OpenehrCompositionController extends BaseController implements Comp
 
         InternalResponse<CompositionResponseData> respData =
                 buildCompositionResponseData(ehrId, compositionUid, version, responseRepresentation);
+        compositionService
+                .findCommitTime(ehrId, compositionUid, version)
+                .ifPresent(time -> respData.getHeaders().setLastModified(time.toInstant()));
 
         return Optional.ofNullable(respData.getResponseData().getValue())
                 .map(body -> ResponseEntity.ok().headers(respData.getHeaders()).body(body))
@@ -371,8 +368,6 @@ public class OpenehrCompositionController extends BaseController implements Comp
     private static HttpHeaders compositionHeaders(String versionUid) {
         HttpHeaders headers = new HttpHeaders();
         headers.setETag(weakETag(versionUid));
-        // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
-        headers.setLastModified(123124442);
         return headers;
     }
 

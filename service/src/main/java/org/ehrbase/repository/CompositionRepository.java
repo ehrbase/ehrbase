@@ -183,6 +183,10 @@ public class CompositionRepository
                 version);
     }
 
+    public Optional<OffsetDateTime> findCommitTime(UUID ehrId, UUID compId, int version) {
+        return findRootRecordByVersion(ehrId, compId, version).map(CompVersionHistoryRecord::getSysPeriodLower);
+    }
+
     private Function<Table<?>, Condition> singleCompositionInEhrCondition(UUID ehrId, UUID compId) {
 
         return versionTable -> versionTable

@@ -155,8 +155,6 @@ public class OpenehrEhrController extends BaseController implements EhrApiSpecif
 
         HttpHeaders headers = new HttpHeaders();
         headers.setETag(weakETag(ehrId.toString()));
-        // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
-        headers.setLastModified(123124442);
         return headers;
     }
 

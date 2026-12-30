@@ -533,6 +533,11 @@ public class CompositionServiceImp implements CompositionService {
         return compositionRepository.isDeleted(ehrId, versionedObjectId, version);
     }
 
+    @Override
+    public Optional<OffsetDateTime> findCommitTime(UUID ehrId, UUID versionedObjectId, int version) {
+        return compositionRepository.findCommitTime(ehrId, versionedObjectId, version);
+    }
+
     @PreAuthorize("hasRole('ADMIN')")
     @Override
     public void adminDelete(UUID compositionId) {

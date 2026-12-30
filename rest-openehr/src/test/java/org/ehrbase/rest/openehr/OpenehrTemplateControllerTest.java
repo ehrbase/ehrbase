@@ -26,6 +26,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import com.nedap.archie.rm.composition.Composition;
+import java.time.OffsetDateTime;
 import java.util.List;
 import org.ehrbase.api.exception.InvalidApiParameterException;
 import org.ehrbase.api.service.CompositionService;
@@ -110,6 +111,7 @@ class OpenehrTemplateControllerTest {
         assertThat(response.getHeaders().get(HttpHeaders.LOCATION))
                 .containsExactly(CONTEXT_PATH + "/definition/template/adl1.4/" + SAMPLE_ID);
         assertThat(response.getHeaders().getETag()).isEqualTo("W/\"test-template\"");
+        assertThat(response.getHeaders().getFirst(HttpHeaders.LAST_MODIFIED)).isNull();
 
         if (expectRepresentation) {
             assertThat(response.getBody()).isEqualTo(SAMPLE_OPT);
@@ -135,6 +137,19 @@ class OpenehrTemplateControllerTest {
         assertThat(response.getHeaders().getLocation()).isNull();
         assertThat(response.getHeaders().getETag()).isEqualTo("W/\"test-template\"");
         assertThat(response.getBody()).isInstanceOf(String.class).isEqualTo(SAMPLE_OPT);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"test-template,'Fri, 02 Jan 2026 03:04:05 GMT'", "other-template,"})
+    void getTemplateADL1_4_LastModifiedIsCreationTimeIfKnown(String storedTemplateId, String expected) {
+
+        var details = new TemplateService.TemplateDetails(
+                null, storedTemplateId, OffsetDateTime.parse("2026-01-02T05:04:05+02:00"), null, null);
+        when(mockTemplateService.findAllTemplates()).thenReturn(List.of(details));
+
+        ResponseEntity<?> response = controller().getTemplateClassic(MediaType.APPLICATION_XML_VALUE, SAMPLE_ID);
+
+        assertThat(response.getHeaders().getFirst(HttpHeaders.LAST_MODIFIED)).isEqualTo(expected);
     }
 
     @ParameterizedTest

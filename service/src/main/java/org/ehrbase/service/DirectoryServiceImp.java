@@ -114,6 +114,11 @@ public class DirectoryServiceImp implements InternalDirectoryService {
                 .flatMap(f -> findByPath(f, StringUtils.split(path, '/')));
     }
 
+    @Override
+    public Optional<OffsetDateTime> findCommitTime(UUID ehrId, int version) {
+        return ehrFolderRepository.findCommitTime(ehrId, EHR_DIRECTORY_FOLDER_IDX, version);
+    }
+
     private Optional<Folder> findByPath(Folder root, String[] path) {
 
         if (ArrayUtils.isEmpty(path)) {

@@ -220,9 +220,15 @@ public class OpenehrDirectoryController extends BaseController implements Direct
     }
 
     private ResponseEntity<Folder> folderResponse(String accept, Folder folderDto, UUID ehrId) {
-        createRestContext(ehrId, folderDto.getUid().toString());
+        String uid = folderDto.getUid().toString();
+        createRestContext(ehrId, uid);
         HttpHeaders headers = directoryHeaders(folderDto);
         headers.setContentType(resolveContentType(accept));
+        // sub-folders have no version
+        extractVersionFromVersionUid(uid)
+                .ifPresent(version -> directoryService
+                        .findCommitTime(ehrId, version)
+                        .ifPresent(time -> headers.setLastModified(time.toInstant())));
         return ResponseEntity.ok().headers(headers).body(folderDto);
     }
 
@@ -231,8 +237,6 @@ public class OpenehrDirectoryController extends BaseController implements Direct
 
         HttpHeaders headers = new HttpHeaders();
         headers.setETag(weakETag(versionUid));
-        // TODO: Extract last modified from SysPeriod timestamp of fetched folder record
-        headers.setLastModified(System.currentTimeMillis());
         return headers;
     }
 

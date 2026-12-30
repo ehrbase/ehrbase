@@ -327,6 +327,7 @@ class OpenehrEhrControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().getLocation()).isNull();
         assertThat(response.getHeaders().getETag()).isEqualTo("W/\"" + ehrId + "\"");
+        assertThat(response.getHeaders().getFirst(HttpHeaders.LAST_MODIFIED)).isNull();
 
         assertResponseDataBody(response, ehrId, ehrStatus);
     }

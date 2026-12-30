@@ -379,6 +379,14 @@ public class EhrFolderRepository
                 singleFolderInEhrCondition(ehrId, folderIdx), singleFolderInEhrCondition(ehrId, folderIdx), time);
     }
 
+    public Optional<OffsetDateTime> findCommitTime(UUID ehrId, int folderIdx, int version) {
+        return findRootRecordByVersion(
+                        singleFolderInEhrCondition(ehrId, folderIdx),
+                        singleFolderInEhrCondition(ehrId, folderIdx),
+                        version)
+                .map(EhrFolderVersionHistoryRecord::getSysPeriodLower);
+    }
+
     public boolean hasFolderAtIndex(UUID ehrId, int ehrFolderIdx) {
 
         Table<EhrFolderVersionRecord> versionHead = tables.versionHead();

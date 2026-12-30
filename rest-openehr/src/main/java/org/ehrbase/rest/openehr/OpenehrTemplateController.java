@@ -151,6 +151,10 @@ public class OpenehrTemplateController extends BaseController implements Templat
         OperationalTemplateFormat format = operationalTemplateFormatForMediaType(mediaType);
 
         ResponseEntity.BodyBuilder bodyBuilder = templateResponseBuilder(HttpStatus.OK, templateId, mediaType);
+        templateService.findAllTemplates().stream()
+                .filter(t -> templateId.equals(t.templateId()))
+                .findFirst()
+                .ifPresent(t -> bodyBuilder.lastModified(t.creationTime().toInstant()));
 
         // return the original XML based OPT format (if called with the Accept: application/xml request header),
         if (mediaType.isCompatibleWith(MediaType.APPLICATION_XML)) {
@@ -264,11 +268,7 @@ public class OpenehrTemplateController extends BaseController implements Templat
     private ResponseEntity.BodyBuilder templateResponseBuilder(
             HttpStatus status, String templateId, MediaType mediaType) {
 
-        return ResponseEntity.status(status)
-                .contentType(mediaType)
-                .eTag(weakETag(templateId))
-                // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
-                .lastModified(123124442);
+        return ResponseEntity.status(status).contentType(mediaType).eTag(weakETag(templateId));
     }
 
     private static OperationalTemplateFormat operationalTemplateFormatForMediaType(MediaType mediaType) {

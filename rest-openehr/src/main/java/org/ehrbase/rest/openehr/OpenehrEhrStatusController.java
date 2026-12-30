@@ -22,17 +22,10 @@ import static org.ehrbase.api.rest.HttpRestContext.EHR_ID;
 import static org.springframework.web.util.UriComponentsBuilder.fromPath;
 
 import com.nedap.archie.rm.changecontrol.OriginalVersion;
-import com.nedap.archie.rm.datavalues.quantity.datetime.DvDateTime;
 import com.nedap.archie.rm.ehr.EhrStatus;
 import com.nedap.archie.rm.support.identification.ObjectVersionId;
 import com.nedap.archie.rm.support.identification.UIDBasedId;
-import java.time.Instant;
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
-import java.time.temporal.TemporalAccessor;
-import java.time.temporal.TemporalQueries;
 import java.util.UUID;
 import org.ehrbase.api.exception.InvalidApiParameterException;
 import org.ehrbase.api.exception.ObjectNotFoundException;
@@ -156,8 +149,7 @@ public class OpenehrEhrStatusController extends BaseController implements EhrSta
         ObjectVersionId versionId = originalVersion.getUid();
         HttpHeaders headers = new HttpHeaders();
         headers.setETag(weakETag(versionId.getValue()));
-        headers.setLastModified(
-                lastModifiedValue(originalVersion.getCommitAudit().getTimeCommitted()));
+        headers.setLastModified(toInstant(originalVersion.getCommitAudit().getTimeCommitted()));
         return headers;
     }
 
@@ -167,15 +159,6 @@ public class OpenehrEhrStatusController extends BaseController implements EhrSta
                 .orElseThrow(() -> new ObjectNotFoundException(
                         "EHR_STATUS",
                         "Could not find EhrStatus[id=%s, version=%s]".formatted(ehrStatusId.toString(), version)));
-    }
-
-    private static Instant lastModifiedValue(DvDateTime dvDateTime) {
-        TemporalAccessor timeCommitted = dvDateTime.getValue();
-        if (timeCommitted.query(TemporalQueries.zone()) != null) {
-            return ZonedDateTime.from(timeCommitted).toInstant();
-        } else {
-            return LocalDateTime.from(timeCommitted).toInstant(ZoneOffset.UTC);
-        }
     }
 
     private void createRestContext(UUID ehrId, ObjectVersionId versionId) {

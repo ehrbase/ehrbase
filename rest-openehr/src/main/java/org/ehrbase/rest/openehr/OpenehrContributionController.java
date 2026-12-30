@@ -112,11 +112,10 @@ public class OpenehrContributionController extends BaseController implements Con
         UUID contributionUid = getContributionVersionedObjectUidString(contributionUidString);
 
         HttpHeaders headers = contributionHeaders(contributionUid);
-        // TODO should be VERSION.commit_audit.time_committed.value which is not implemented yet - mock for now
-        headers.setLastModified(123124442);
         headers.setContentType(resolveContentType(accept));
 
         Contribution contribution = contributionService.getContribution(ehrId, contributionUid);
+        headers.setLastModified(toInstant(contribution.getAudit().getTimeCommitted()));
 
         createRestContext(ehrId, contributionUid);
 

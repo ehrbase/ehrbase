@@ -29,7 +29,10 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 import com.nedap.archie.rm.changecontrol.Contribution;
+import com.nedap.archie.rm.datavalues.quantity.datetime.DvDateTime;
+import com.nedap.archie.rm.generic.AuditDetails;
 import com.nedap.archie.rm.support.identification.HierObjectId;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.ehrbase.api.exception.InvalidApiParameterException;
 import org.ehrbase.api.exception.NotAcceptableException;
@@ -148,7 +151,13 @@ class OpenehrContributionControllerTest {
     }
 
     @Test
-    void getContributionReturnsETagWithoutLocation() {
+    void getContributionReturnsETagAndCommitTimeWithoutLocation() {
+
+        AuditDetails audit = new AuditDetails();
+        audit.setTimeCommitted(new DvDateTime(OffsetDateTime.parse("2026-01-02T05:04:05+02:00")));
+        Contribution contribution = new Contribution();
+        contribution.setAudit(audit);
+        doReturn(contribution).when(mockContributionService).getContribution(EHR_ID, CONTRIBUTION_ID);
 
         ResponseEntity<Contribution> response =
                 spyController.getContribution(null, null, null, EHR_ID.toString(), CONTRIBUTION_ID.toString());
@@ -156,6 +165,8 @@ class OpenehrContributionControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().getLocation()).isNull();
         assertThat(response.getHeaders().getETag()).isEqualTo("W/\"" + CONTRIBUTION_ID + "\"");
+        assertThat(response.getHeaders().getFirst(HttpHeaders.LAST_MODIFIED))
+                .isEqualTo("Fri, 02 Jan 2026 03:04:05 GMT");
     }
 
     private static void assertCommonHeaders(ResponseEntity<?> response, String preferenceApplied) {
@@ -164,6 +175,7 @@ class OpenehrContributionControllerTest {
                 .hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/contribution/" + CONTRIBUTION_ID);
         assertThat(headers.getETag()).isEqualTo("W/\"" + CONTRIBUTION_ID + "\"");
         assertThat(headers.getFirst(BaseController.PREFERENCE_APPLIED)).isEqualTo(preferenceApplied);
+        assertThat(headers.getFirst(HttpHeaders.LAST_MODIFIED)).isNull();
     }
 
     @Test

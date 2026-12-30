@@ -47,6 +47,9 @@ public interface DirectoryService {
      */
     Optional<Folder> getByTime(UUID ehrId, OffsetDateTime time, String path);
 
+    /// @return when the version of the directory was committed, or empty if there is no such version
+    Optional<OffsetDateTime> findCommitTime(UUID ehrId, int version);
+
     /**
      * Create a new folder for Ehr with id equal <code>ehrId</code>
      *

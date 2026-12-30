@@ -24,10 +24,14 @@ import com.nedap.archie.rm.datavalues.quantity.datetime.DvDateTime;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.TemporalAccessor;
+import java.time.temporal.TemporalQueries;
 import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -127,6 +131,14 @@ public abstract class BaseController {
                 .pathSegment(pathSegments)
                 .build()
                 .toUri();
+    }
+
+    /// A time without a zone is read as UTC.
+    protected static Instant toInstant(DvDateTime dateTime) {
+        TemporalAccessor value = dateTime.getValue();
+        return value.query(TemporalQueries.zone()) != null
+                ? ZonedDateTime.from(value).toInstant()
+                : LocalDateTime.from(value).toInstant(ZoneOffset.UTC);
     }
 
     /// Binds the parsed audit headers as `CommitAuditHeaders.SENT` for the call run in the carrier.

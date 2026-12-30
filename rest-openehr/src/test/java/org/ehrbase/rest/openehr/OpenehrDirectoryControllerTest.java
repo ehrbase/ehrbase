@@ -32,7 +32,10 @@ import static org.mockito.Mockito.verify;
 
 import com.nedap.archie.rm.datavalues.DvText;
 import com.nedap.archie.rm.directory.Folder;
+import com.nedap.archie.rm.support.identification.HierObjectId;
 import com.nedap.archie.rm.support.identification.ObjectVersionId;
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -220,6 +223,39 @@ class OpenehrDirectoryControllerTest {
         assertCommonHeaders(response, CREATED_VERSION, null);
     }
 
+    @Test
+    void getDirectorySendsCommitTimeAsLastModified() {
+
+        ObjectVersionId versionUid = new ObjectVersionId(UPDATED_VERSION);
+        Optional<Folder> directory = Optional.of(folder(UPDATED_VERSION));
+        doReturn(directory).when(mockDirectoryService).get(EHR_ID, versionUid, null);
+        doReturn(directory).when(mockDirectoryService).get(EHR_ID, null, null);
+        doReturn(Optional.of(OffsetDateTime.parse("2024-05-06T09:08:09.123+02:00")))
+                .when(mockDirectoryService)
+                .findCommitTime(EHR_ID, 2);
+
+        String accept = MediaType.APPLICATION_JSON_VALUE;
+        assertThat(List.of(
+                        spyController.getFolderInDirectory(EHR_ID, versionUid, null, accept),
+                        spyController.getFolderInDirectoryVersionAtTime(EHR_ID, null, null, accept)))
+                .extracting(r -> r.getHeaders().getFirst(HttpHeaders.LAST_MODIFIED))
+                .containsOnly("Mon, 06 May 2024 07:08:09 GMT");
+    }
+
+    @Test
+    void getSubFolderSendsNoLastModified() {
+
+        Folder subFolder = folder(CREATED_VERSION);
+        subFolder.setUid(new HierObjectId(FOLDER_ID));
+        doReturn(Optional.of(subFolder)).when(mockDirectoryService).get(EHR_ID, null, "sub");
+
+        ResponseEntity<Folder> response =
+                spyController.getFolderInDirectoryVersionAtTime(EHR_ID, null, "sub", MediaType.APPLICATION_JSON_VALUE);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.LAST_MODIFIED)).isNull();
+    }
+
     private static void assertWrittenHeaders(ResponseEntity<?> response, String versionUid, String preferenceApplied) {
         assertThat(response.getHeaders().getLocation())
                 .hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/directory/" + versionUid);
@@ -229,6 +265,7 @@ class OpenehrDirectoryControllerTest {
     private static void assertCommonHeaders(ResponseEntity<?> response, String versionUid, String preferenceApplied) {
         HttpHeaders headers = response.getHeaders();
         assertThat(headers.getETag()).isEqualTo("W/\"" + versionUid + "\"");
+        assertThat(headers.getFirst(HttpHeaders.LAST_MODIFIED)).isNull();
         assertThat(headers.getFirst(BaseController.PREFERENCE_APPLIED)).isEqualTo(preferenceApplied);
     }
 

@@ -93,6 +93,9 @@ public interface CompositionService extends VersionedObjectService<Composition, 
      */
     boolean isDeleted(UUID ehrId, UUID versionedObjectId, Integer version);
 
+    /// @return when the version of the composition was committed, or empty if there is no such version
+    Optional<OffsetDateTime> findCommitTime(UUID ehrId, UUID versionedObjectId, int version);
+
     /**
      * Admin method to delete a Composition from the DB. See EHRbase Admin API specification for details.
      *

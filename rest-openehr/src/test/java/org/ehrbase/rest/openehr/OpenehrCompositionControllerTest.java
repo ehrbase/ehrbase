@@ -32,6 +32,7 @@ import com.nedap.archie.rm.archetyped.Archetyped;
 import com.nedap.archie.rm.archetyped.TemplateId;
 import com.nedap.archie.rm.composition.Composition;
 import com.nedap.archie.rm.support.identification.ArchetypeID;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -248,6 +249,7 @@ class OpenehrCompositionControllerTest {
         assertThat(response.getHeaders().getLocation())
                 .hasToString(CONTEXT_PATH + "/ehr/" + EHR_ID + "/composition/" + COMPOSITION_ID);
         assertCommonHeaders(response, version, preferenceApplied);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.LAST_MODIFIED)).isNull();
     }
 
     private static void assertCommonHeaders(ResponseEntity<?> response, int version, String preferenceApplied) {
@@ -308,13 +310,17 @@ class OpenehrCompositionControllerTest {
 
         String expectedDeletedUid = versionUid(2);
         assertThat(response.getHeaders().getETag()).isEqualTo("W/\"" + expectedDeletedUid + "\"");
+        assertThat(response.getHeaders().getFirst(HttpHeaders.LAST_MODIFIED)).isNull();
         assertThat(response.getHeaders().getLocation()).isNull();
     }
 
     @Test
-    void getCompositionReturnsETagWithoutLocation() {
+    void getCompositionReturnsETagAndCommitTimeWithoutLocation() {
 
         mockRetrieve(1, CompositionFormat.JSON);
+        doReturn(Optional.of(OffsetDateTime.parse("2026-01-02T05:04:05+02:00")))
+                .when(mockCompositionService)
+                .findCommitTime(EHR_ID, COMPOSITION_ID, 1);
 
         ResponseEntity<?> response = spyController.getComposition(
                 MediaType.APPLICATION_JSON_VALUE, EHR_ID.toString(), VERSION_ID, null, null);
@@ -323,6 +329,8 @@ class OpenehrCompositionControllerTest {
         assertThat(response.getBody()).isEqualTo(BODY);
         assertThat(response.getHeaders().getLocation()).isNull();
         assertCommonHeaders(response, 1, null);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.LAST_MODIFIED))
+                .isEqualTo("Fri, 02 Jan 2026 03:04:05 GMT");
     }
 
     /// Answers the service call with `result` and remembers the bound `CommitAuditHeaders.SENT`.
